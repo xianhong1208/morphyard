@@ -23,6 +23,7 @@ from src.domain.convert.engines.image import ImageEngine
 from src.domain.convert.engines.libreoffice import LibreOfficeEngine
 from src.domain.convert.engines.ocr import OcrEngine
 from src.domain.convert.engines.pandoc import PandocEngine
+from src.domain.convert.engines.pdf_tables import PdfTablesEngine
 from src.domain.convert.engines.text import (
     SUPPORTED_SOURCES as TEXT_SOURCES,
 )
@@ -61,6 +62,7 @@ class Route:
     engine: str
     fidelity: str
     note: str = ""
+    direct_only: bool = False
 
     def describe(self) -> str:
         base = f"{self.src} → {self.dst} via {self.engine} ({self.fidelity})"
@@ -79,6 +81,7 @@ ENGINES: dict[str, ConversionEngine] = {
     "ocr": OcrEngine(),
     "text": TextEngine(),
     "images-to-pdf": ImagesToPdfEngine(),
+    PdfTablesEngine.name: PdfTablesEngine(),
 }
 
 
@@ -89,10 +92,11 @@ ENGINES: dict[str, ConversionEngine] = {
 def _build_direct_routes() -> dict[tuple[str, str], Route]:
     routes: dict[tuple[str, str], Route] = {}
 
-    def add(src: str, dst: str, engine: str, fidelity: str, note: str = ""):
+    def add(src: str, dst: str, engine: str, fidelity: str, note: str = "", *,
+            direct_only: bool = False):
         # First registration wins: when several engines can serve the same
         # (src, dst), the one registered earlier is the higher-quality choice.
-        routes.setdefault((src, dst), Route(src, dst, engine, fidelity, note))
+        routes.setdefault((src, dst), Route(src, dst, engine, fidelity, note, direct_only=direct_only))
 
     # --- LibreOffice: Office family and PDF, layout-preserving ---
     office_sources = ["docx", "doc", "odt", "rtf", "xlsx", "xls", "ods",
@@ -151,6 +155,11 @@ def _build_direct_routes() -> dict[tuple[str, str], Route]:
     # those go to the OCR engine below.
     for src in sorted(FIRECRAWL_SOURCES):
         add(src, "md", "firecrawl", FIDELITY_LOSSY, "text content extracted, styling not kept")
+
+    # Only explicit table extraction should use this engine. In particular, do not
+    # turn PDF -> XLSX into a silent table-only extraction via CSV.
+    add("pdf", "csv", PdfTablesEngine.name, FIDELITY_LOSSY,
+        "ruled selectable-text tables with source page numbers", direct_only=True)
 
     # --- TextEngine: json / xml / tsv -> md ---
     for src in sorted(TEXT_SOURCES):
@@ -226,7 +235,7 @@ def _usable_route_graph() -> dict[str, dict[str, Route]]:
     """Turn the route table into an adjacency map containing only edges usable here"""
     graph: dict[str, dict[str, Route]] = {}
     for route in DIRECT_ROUTES.values():
-        if _is_usable(route):
+        if not route.direct_only and _is_usable(route):
             graph.setdefault(route.src, {})[route.dst] = route
     return graph
 

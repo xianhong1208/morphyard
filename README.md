@@ -61,7 +61,8 @@ And `extract_text` on the same file returns Markdown for the model to read:
 - **One contract for every tool.** `convert_document`, `extract_text`, `inspect_document`, `list_supported_conversions`, `pdf_extract_pages`, `pdf_split`, `pdf_rotate`, `pdf_protect`, `pdf_unlock`, `pdf_compress`, `pdf_metadata`, `pdf_strip_metadata`, and the page tools `pdf_merge`, `pdf_delete_pages`, `pdf_reorder_pages`, `pdf_watermark`, `pdf_page_numbers`, `pdf_to_images`, `images_to_pdf`, plus `job_status`, `job_cancel` and `job_list` for long conversions, `store_file` / `create_upload` to put files on the server first, and `pipeline` to run several of them in a row. Every single-file tool takes the same `file_content` / `file_name` / `mime_type` triple, so a host that injects uploaded files as base64 works with all of them, or a `file_id` of an earlier result, or a `url` to download the file from; `pdf_merge` and `images_to_pdf` take `files`, a list of `{file_content, file_name}`, `{file_id}` or `{url}` items.
 - **PDF page tools.** Merge PDFs in order with one bookmark per file; delete pages; put pages in a new order (every page listed once, so none is lost by accident); add a text or image watermark (centre, diagonal or tiled, with opacity, colour and rotation); add page numbers (`{page} / {total}`), a header and a footer. Watermarks and page numbers sit upright as the reader sees each page, on mixed page sizes and rotated pages, and Chinese text is drawn with an embedded font.
 - **PDF compression, passwords and metadata.** `pdf_compress` shrinks a PDF (lossless restructuring, or images downsampled and re-encoded at `balanced` / `small`) and reports the sizes; `pdf_protect` sets an AES-256 open password and/or permissions (print, copy, modify, annotate, fill forms) under an owner password; `pdf_unlock` removes them given the password; `pdf_metadata` reports Info, XMP, encryption, scripts and attachments; `pdf_strip_metadata` removes them.
-- **Six engines, chosen by fidelity.** LibreOffice for layout-faithful Office ↔ PDF, Pandoc for structure-preserving text formats, [firecrawl-anydoc](https://pypi.org/project/firecrawl-anydoc/) for fast document → Markdown extraction, Tesseract for OCR, Pillow for images, and a thin text engine for JSON / XML / TSV. A missing engine disables its paths at startup instead of failing at request time.
+- **Ruled PDF tables to CSV.** Use `convert_document` with `target_format="csv"` for a selectable-text PDF with one complete ruled table per page and the same headers on every page. The UTF-8 CSV starts with a `source_page` column with the 1-based PDF page number. Empty cells stay empty. Scans, pages with raster images, merged or ambiguous cells, unreadable text, and inconsistent headers fail the whole conversion. Import columns as text in a spreadsheet to preserve values such as leading-zero IDs.
+- **Engines chosen by fidelity.** LibreOffice for layout-faithful Office ↔ PDF, Pandoc for structure-preserving text formats, [firecrawl-anydoc](https://pypi.org/project/firecrawl-anydoc/) for fast document → Markdown extraction, Tesseract for OCR, Pillow for images, and a thin text engine for JSON / XML / TSV. A missing engine disables its paths at startup instead of failing at request time.
 - **Multi-hop planning that says what it costs.** When no engine converts A → B directly, the registry searches up to three hops, ranked by fidelity. Lossy hops are allowed by default but flagged in the result so the model can tell the user; pass `allow_quality_loss=false` to refuse any path that would lose layout.
 - **Format detection without a file name.** Extension → MIME → container inspection (ZIP directory / OLE2 streams) → magic bytes. Sixteen formats are recognised with no name and no MIME type at all.
 - **Documents cannot reach out.** Conversions never read local files or fetch URLs a document points at, and LibreOffice never runs macros.
@@ -77,7 +78,7 @@ Supported: pdf, docx, doc, odt, rtf, epub; xlsx, xls, ods, csv, tsv; pptx, ppt, 
 
 ## Installation
 
-**Prerequisites:** Python 3.13+ and [uv](https://docs.astral.sh/uv/). The Python engines (`firecrawl-anydoc`, `pypdf`, `pikepdf`, `pillow`) install with `uv sync`; the others are system packages:
+**Prerequisites:** Python 3.13+ and [uv](https://docs.astral.sh/uv/). The Python engines (`firecrawl-anydoc`, `pypdf`, `pdfplumber`, `pikepdf`, `pillow`) install with `uv sync`; the others are system packages:
 
 ```bash
 # Debian / Ubuntu
@@ -184,4 +185,6 @@ you convert with them. The PDF page tools draw text with reportlab (BSD) and emb
 DejaVu Sans (Bitstream Vera licence) and Droid Sans Fallback (Apache-2.0), both of which allow
 embedding.
 you convert with them. The Python library pikepdf (MPL-2.0), used for PDF compression,
-encryption and metadata, bundles qpdf (Apache-2.0).
+encryption and metadata, bundles qpdf (Apache-2.0). Table extraction uses pdfplumber and
+pdfminer.six (MIT). The pdfplumber wheel depends on pypdfium2 (BSD-3-Clause / Apache-2.0),
+which ships PDFium and its dependency notices under the wheel's `dist-info/licenses` directory.

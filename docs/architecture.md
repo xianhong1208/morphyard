@@ -20,6 +20,7 @@ src/
 │       ├── libreoffice.py    Office ↔ PDF, layout fidelity
 │       ├── pandoc.py         Text formats, structural fidelity
 │       ├── firecrawl_engine.py  Document → Markdown (firecrawl-anydoc)
+│       ├── pdf_tables.py     Ruled selectable-text PDF tables → CSV
 │       ├── ocr.py            Image / scanned PDF → text (Tesseract)
 │       ├── image.py          Image ↔ image (Pillow)
 │       └── text.py           JSON / XML / TSV → Markdown
@@ -56,7 +57,7 @@ Dependencies point strictly downward. The tool layer never touches engines; it r
 
 ## Engines
 
-Six engines, each with a fixed fidelity level. Fidelity is not a descriptive label: `plan_conversion()` uses it to decide whether a multi-hop path is acceptable (see [Conversion planning](#conversion-planning)).
+Each route has a fidelity level. `plan_conversion()` uses it to decide whether a multi-hop path is acceptable (see [Conversion planning](#conversion-planning)).
 
 | Engine | Fidelity | Preserves | Used for |
 |---|---|---|---|
@@ -64,6 +65,7 @@ Six engines, each with a fixed fidelity level. Fidelity is not a descriptive lab
 | Pillow | `high` | Pixels | Image format conversion, resizing, compression |
 | Pandoc | `structural` | Heading hierarchy, lists, table structure | Semantic conversion between Markdown / HTML / Word / PPTX |
 | firecrawl | `lossy` | Text and tables only | Extracting PDF, Excel, PowerPoint and EPUB content for a model to read |
+| pdf-tables | `lossy` | Ruled table cells and source pages | Explicit PDF → CSV using pdfplumber |
 | Tesseract | `lossy` | Text only | OCR of images and scanned PDFs |
 | TextEngine | `lossy` | Raw text | Lightweight wrapping of JSON / XML / TSV |
 | images-to-pdf | `high` | Pixels (JPEGs byte for byte) | One image (every page of a TIFF) → PDF, a page per image; also behind the `images_to_pdf` tool (`pdf_images.py`) |
@@ -72,7 +74,7 @@ Six engines, each with a fixed fidelity level. Fidelity is not a descriptive lab
 
 **LibreOffice profiles do not pile up.** A profile cannot be shared by two soffice processes, so every conversion creates its own with `mkdtemp` (`lo_profile_<pid>_<random>`, mode 0700, in the temp directory) and deletes it in a `finally`, whether the conversion succeeded, failed, timed out or was cancelled. Before the profile goes, the engine makes sure nothing still runs with it: `_run_command` starts each engine in its own process group and kills the whole group on a timeout or a cancelled request (`soffice` is a shell script that starts `oosplash`, which starts `soffice.bin`), and the profile's teardown kills any process whose command line names it. soffice's own temp files (`lu….tmp`, left behind when it is killed) go into the profile too, through `TMPDIR`. At startup the app sweeps leftovers from crashes or versions before 1.2.2 (`sweep_stale_profiles`): a `lo_profile_*` directory is removed only if it is a real directory owned by the server's user, untouched for an hour, not locked (each conversion holds an `flock` on a file in its profile, released by the kernel when the holder dies) and not named on any running process's command line, so other workers and other servers sharing the temp directory keep theirs. `tests/test_libreoffice_profiles.py` covers it.
 
-Engine availability is probed once at startup. A missing `pandoc` or `soffice` does not prevent the server from starting; it removes the corresponding routes from the capability matrix. `discovery.py` looks beyond `PATH` because on Windows LibreOffice, Tesseract and Pandoc install to fixed directories that are not added to `PATH`; without this layer four of the six engines report as unavailable on a machine where they are installed.
+Engine availability is probed once at startup. A missing `pandoc` or `soffice` does not prevent the server from starting; it removes the corresponding routes from the capability matrix. `discovery.py` looks beyond `PATH` because on Windows LibreOffice, Tesseract and Pandoc install to fixed directories that are not added to `PATH`.
 
 ### Why firecrawl-anydoc replaced MarkItDown
 
@@ -236,10 +238,11 @@ The MCP tools are built from it by `add_operation_tool()`: the tool's parameters
 
 ### Quality floor
 
-Two rules govern lossy paths:
+The planner applies these rules to lossy paths.
 
 1. **Direct paths have no floor.** When the caller asks for `pdf → md`, a lossy result is what was requested. The floor constrains only multi-hop paths that the planner composed on its own; without this exception `extract_text` would stop working.
 2. **Multi-hop paths must be at least `structural` when `prefer_fidelity` is set.** This rejects every path that silently passes through content extraction. The tool layer maps `allow_quality_loss` to `prefer_fidelity=not allow_quality_loss`.
+3. **Direct-only routes require an explicit source and target.** PDF → CSV is excluded from the multi-hop graph because it extracts just the tables.
 
 `allow_quality_loss` defaults to `true` at the tool layer. The original default was the opposite (reject lossy paths so the user never receives a file that "succeeded" but contains only text), and was reversed after observation: a rejected `pdf → docx` led the model to detour through `pdf → md` and then guess `md → docx` parameters eight times over 2.5 minutes, reaching the same result the direct plan would have produced. The floor did not prevent the outcome; it only made it expensive. The current behaviour is "convert, and say clearly what was lost": every lossy hop is annotated in `Route.note`, `_fidelity_warning()` turns the annotations into a warning for the model, and the model relays it to the user. `allow_quality_loss=false` remains available for callers who state that layout must not be lost.
 

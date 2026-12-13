@@ -143,6 +143,11 @@ def fidelity_warning(plan) -> str:
     """
     if not plan:
         return ""
+    if len(plan) == 1 and plan[0].engine == "pdf-tables":
+        return (
+            "\nNote: this CSV contains table cells and source page numbers only. "
+            "Import columns as text to preserve literal values such as leading-zero IDs."
+        )
     lossy = [r for r in plan if r.fidelity == FIDELITY_LOSSY]
     if lossy:
         # The wording must be precise about what survived and what did not.

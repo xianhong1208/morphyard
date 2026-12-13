@@ -31,6 +31,7 @@ The fixtures are deliberately Chinese so CJK fonts and OCR language packs are
 exercised too.
 """
 import asyncio
+import csv
 import io
 import subprocess
 import sys
@@ -149,6 +150,32 @@ def build_fixtures() -> dict:
     return f
 
 
+def build_pdf_table_fixture(
+    cjk_font: str = "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+) -> bytes:
+    # Preserve the Office-exported PDF for other routes. The table extractor's
+    # fixture needs actual cell rules and the CJK sentinel inside a data cell.
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.pdfgen import canvas
+
+    output = io.BytesIO()
+    pdf = canvas.Canvas(output)
+    pdfmetrics.registerFont(TTFont("SweepCJK", cjk_font))
+    pdf.setFont("SweepCJK", 11)
+    for x in (36, 180, 300):
+        pdf.line(x, 644, x, 700)
+    for y in (644, 672, 700):
+        pdf.line(36, y, 300, y)
+    pdf.drawString(42, 683, "部門")
+    pdf.drawString(186, 683, "調整金額")
+    pdf.drawString(42, 655, NEEDLE)
+    pdf.setFont("Helvetica", 11)
+    pdf.drawString(186, 655, "-120")
+    pdf.save()
+    return output.getvalue()
+
+
 def validate(dst: str, data: bytes, text_source: bool) -> str:
     """Return an empty string on success, otherwise the failure reason."""
     if not data:
@@ -193,10 +220,16 @@ async def main():
         for dst in matrix[src]:
             try:
                 plan = plan_conversion(src, dst)
-                source = SourceFile(data=fixtures[src], fmt=src, name="t")
+                pdf_to_csv = (src, dst) == ("pdf", "csv")
+                data = build_pdf_table_fixture() if pdf_to_csv else fixtures[src]
+                source = SourceFile(data=data, fmt=src, name="t")
                 out = await run_plan(source, plan)
                 problem = validate(dst, out, text_source=src not in
                                    {"png", "jpg", "webp", "gif", "bmp", "tiff"})
+                if pdf_to_csv and not problem:
+                    rows = list(csv.reader(io.StringIO(out.decode("utf-8"))))
+                    if rows != [["source_page", "部門", "調整金額"], ["1", NEEDLE, "-120"]]:
+                        problem = "ruled table cells or source page did not match the PDF"
                 if problem:
                     failures.append((src, dst, [r.engine for r in plan], problem))
                 else:
@@ -216,4 +249,5 @@ async def main():
         sys.exit(1)
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
