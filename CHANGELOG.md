@@ -6,6 +6,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- Log files no longer pile up. `logging.max_size` and `logging.backup_count` had no effect: files were split at 5 MB and never deleted. Each module now keeps its current `info` and `error` file and `backup_count` (3) older ones of each, up to `max_size` (10 MB) per file; the rest are deleted at startup and whenever a file is full. **To keep older logs, raise `backup_count` or copy them before updating.**
+- A failed start says why. Once logging was set up, errors such as a data directory that cannot be created ended the server with exit code 1 and no message.
+
+### Removed
+- `logging.format` and `logging.file` in `config.yaml`, which never did anything. A config that still has them loads as before.
+
 ## [1.5.0] — 2026-12-23
 
 After updating, delete the old files in `logs/` (in Docker, `/app/logs`): see Security.

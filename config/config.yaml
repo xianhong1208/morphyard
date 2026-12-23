@@ -41,8 +41,8 @@ auth:
 
 logging:
   level: "${LOG_LEVEL:-INFO}"
-  format: "colorized"
-  file: "logs/app.log"
+  # Files in logs/<module>/, info_*.log and error_*.log. Per module and kind: the current file plus
+  # backup_count older ones, each up to max_size; older files are deleted.
   max_size: "10MB"
   backup_count: 3
 
