@@ -115,6 +115,24 @@ Answers without a file (`inspect_document`, `extract_text`, `pdf_metadata`, `lis
 
 If the store has no room for a result, the tool answers with an error that names the limit and when to retry, and nothing of that result is stored (a `pdf_split` is stored whole or not at all). A result larger than the per-person or total cap is refused as one that can never fit.
 
+### "Server-sent event exceeded the 1048576 byte limit"
+
+This error comes from the client. The Python MCP SDK (2.x), and FastMCP on top of it, refuse a single event larger than 1 MB, and a reply that carries files inline can be one large event. Slower conversions and pipelines answer that way, so an inline result over about 0.75 MB can fail while quick tools work. Claude Code accepts such replies (tested with a 5 MB event).
+
+Fix it on either side:
+
+- **In the client** (keeps inline files): raise or remove the limit.
+
+  ```python
+  from fastmcp import Client
+  from fastmcp.client.transports import StreamableHttpTransport
+
+  client = Client(StreamableHttpTransport("http://localhost:5055/mcp", max_sse_event_size=None))
+  ```
+
+  `None` removes the limit; a number is a size in bytes. With the MCP SDK alone, pass the same argument to `streamable_http_client`.
+- **On the server** (for every client): `MORPHYARD_INLINE_MAX_MB=0.7` returns larger files as links only. The threshold is per file, so several small files in one reply can still exceed 1 MB together; `MORPHYARD_RESULT_DELIVERY=link` avoids that too. A host that only understands inline files then shows no download for the files sent as links.
+
 ### Chaining tools with file_id
 
 Every tool that takes a file also takes `file_id` in place of `file_content` (and `pdf_merge` items take `{file_id}` in place of `{file_content, file_name}`). The file is read from the store, so a multi-step job never sends a result back through the model:
