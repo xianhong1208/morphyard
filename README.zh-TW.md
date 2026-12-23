@@ -54,7 +54,7 @@ LINK  https://morphyard.example/files/f_o2UZNq6ujcit_LQkGJ6Rcg/report.pdf?exp=�
 
 ## 最新消息
 
-**1.2.1**（2026-11-09）：LibreOffice 轉檔不再能讀取文件連結的本機檔案或網址，也絕不執行巨集 —— 與 1.2.0 給 Pandoc 轉檔的保證相同；1.2.0 也加入了在 Docker image 裡跑過每一條公開轉換路線的 CI。詳見 [CHANGELOG](CHANGELOG.md)，接下來的計畫見[發展路線圖](ROADMAP.zh-TW.md)。
+**1.5.0**（2026-12-23）：日誌檔不再包含上傳的檔案、密碼、文件文字或簽章連結。先前的版本會把這些寫進日誌，**更新後請刪除 `logs/` 裡的舊檔案**。新功能（預設關閉）：只有在 MCP Gate 核准的工具才會列出、才能呼叫，存取規則也會套用到每個 token。另外提供官方 Docker image `tonyhuang1101/morphyard`。詳見 [CHANGELOG](CHANGELOG.md)，接下來的計畫見[發展路線圖](ROADMAP.zh-TW.md)。
 
 ## 主要特色
 

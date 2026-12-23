@@ -54,7 +54,7 @@ And `extract_text` on the same file returns Markdown for the model to read:
 
 ## What's new
 
-**1.2.1** (2026-11-09): LibreOffice conversions can no longer read local files or fetch URLs a document links to, and never run macros — the same guarantee Pandoc conversions got in 1.2.0, which also added CI that runs every advertised conversion inside the Docker image. See the [CHANGELOG](CHANGELOG.md), and the [Roadmap](ROADMAP.md) for what comes next.
+**1.5.0** (2026-12-23): the log files no longer hold uploaded files, passwords, document text or signed links. Earlier releases wrote them there, so **delete the old files in `logs/` after updating**. New and off by default: only tools approved in MCP Gate are listed and callable, with its access rules applied to each token. There is now an official Docker image, `tonyhuang1101/morphyard`. See the [CHANGELOG](CHANGELOG.md), and the [Roadmap](ROADMAP.md) for what comes next.
 
 ## Key features
 
