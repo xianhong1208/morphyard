@@ -38,16 +38,18 @@ or fetch URLs a document links to, and never run macros.
 
 **1.4.0 (2026-11-27), bigger jobs.** Results come back as download links that expire after an hour, with a `file_id` any tool takes as input, so big files no longer flood the model's context (results up to 10 MB still come inline too). Conversions over 20 s run as jobs with progress and can be cancelled. Files can be given by URL, with a guard that refuses internal addresses. Several files in one call, including for hosts that inject one upload per call (`store_file`). A `pipeline` tool chains steps on the server, e.g. merge, then compress, then watermark. Twenty-five MCP tools in all.
 
+**1.5.0 (2026-12-23), MCP Gate tool policy and clean logs.** Opt-in: only tools approved in MCP Gate are listed and callable, and its access rules apply to each token. The log files no longer hold file contents, passwords, document text or signed links.
+
 See [CHANGELOG.md](CHANGELOG.md) for the details.
 
 ## Next
 
 | Version | What you get |
 |---|---|
-| **1.5: web app** | A **page for every tool** in the browser: drop files, pick options, download the result. **Sign-in through MCP Gate**, which can be switched off for use on a trusted LAN. In **English and Traditional Chinese**. |
-| **1.6: what agents ask for most** | **Searchable PDFs** from scans (OCR text layer). **Tables in a PDF to XLSX or CSV.** **Fill in and flatten PDF forms.** **HEIC and AVIF** images, and image **resize, compress and EXIF removal**. **Sanitise** a document (scripts, embedded files, links). **Repair** a damaged PDF. |
-| **1.7: audio and video** | **Convert and compress** audio and video, **trim** them, **extract the audio** from a video, make a **GIF** from a clip, and convert **subtitles** between SRT, VTT and ASS. |
-| **1.8: more formats** | **HTML to PDF** with full page layout; **emails** (EML, MSG); **e-books** (through Calibre); **data formats**; **archives**; **SVG**. |
+| **1.6: web app** | A **page for every tool** in the browser: drop files, pick options, download the result. **Sign-in through MCP Gate**, which can be switched off for use on a trusted LAN. In **English and Traditional Chinese**. |
+| **1.7: what agents ask for most** | **Searchable PDFs** from scans (OCR text layer). **Tables in a PDF to XLSX or CSV.** **Fill in and flatten PDF forms.** **HEIC and AVIF** images, and image **resize, compress and EXIF removal**. **Sanitise** a document (scripts, embedded files, links). **Repair** a damaged PDF. |
+| **1.8: audio and video** | **Convert and compress** audio and video, **trim** them, **extract the audio** from a video, make a **GIF** from a clip, and convert **subtitles** between SRT, VTT and ASS. |
+| **1.9: more formats** | **HTML to PDF** with full page layout; **emails** (EML, MSG); **e-books** (through Calibre); **data formats**; **archives**; **SVG**. |
 
 ## Later
 
