@@ -6,6 +6,21 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-23
+
+After updating, delete the old files in `logs/` (in Docker, `/app/logs`): see Security.
+
+### Added
+- MCP Gate tool approvals, access rules and step-up, opt-in (`MORPHYARD_TOOL_POLICY_ENABLED`, default `false`; MCP Gate 1.6). When on, only tool definitions approved in MCP Gate are listed and callable, and new or changed ones are reported to MCP Gate as pending. MCP Gate's access rules apply to each token. A call that lacks a scope gets HTTP 403 `insufficient_scope`, and each `pipeline` step is checked like a direct call. The policy feed uses the revocation feed's client (`MORPHYARD_REVOCATION_CLIENT_ID` / `_SECRET`). The last policy is cached in `MORPHYARD_DATA_DIR/mcp_gate_policy.json` (mode 600), and `MORPHYARD_TOOL_POLICY_FAIL_MODE=closed` (default) hides every tool until a first policy arrives. The middleware is MCP Gate's `examples/mcp_gate_hooks.py`, copied unmodified to `src/auth/mcp_gate_hooks.py`. Its tests reproduce MCP Gate's golden vectors. New settings: `MORPHYARD_TOOL_POLICY_ENABLED`, `MORPHYARD_TOOL_POLICY_POLL_INTERVAL` (15), `MORPHYARD_TOOL_POLICY_FAIL_MODE` (`closed`).
+- Official Docker image, `tonyhuang1101/morphyard` on Docker Hub, for amd64 and arm64: one tag per release, plus `X.Y` and `latest`. Each platform passes every conversion route and the MCP smoke test before it is published.
+
+### Security
+- The log files no longer hold file contents, passwords, document text or signed links. Every release so far wrote the full arguments of each tool call to `logs/mcptools/` (the base64 file, and the passwords given to `pdf_protect`, `pdf_unlock` and `pdf_metadata`), and the first 2,000 bytes of each reply, whatever `LOG_LEVEL` was. Now names, formats, page ranges, numbers and switches are logged, passwords appear as `***`, ids by their first 8 characters, any other text by its length, and replies not at all. **After updating, delete the old files in `logs/`** (in Docker, `/app/logs`): they may hold documents and passwords.
+
+### Changed
+- Docs: what to do when a Python MCP client refuses a large inline result with "Server-sent event exceeded the 1048576 byte limit" ([Delivery modes](https://github.com/xianhong1208/morphyard/blob/main/docs/configuration.md#delivery-modes)).
+- `GET /health` has a `tool_policy` block (`{"status": "disabled", "enabled": false}` while off); a `closed` tool policy makes `status` `degraded`.
+
 ## [1.4.0] — 2026-11-27
 
 ### Added
@@ -119,7 +134,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 First release: a document conversion MCP server (Office ↔ PDF, Markdown ↔ Word, spreadsheets, presentations, images, OCR, PDF split / extract / rotate / encrypt) secured by MCP Gate OAuth 2.1.
 
-[Unreleased]: https://github.com/xianhong1208/morphyard/compare/v1.2.2...dev
+[Unreleased]: https://github.com/xianhong1208/morphyard/compare/v1.5.0...dev
+[1.5.0]: https://github.com/xianhong1208/morphyard/compare/v1.4.0...v1.5.0
+[1.4.0]: https://github.com/xianhong1208/morphyard/compare/v1.3.0...v1.4.0
+[1.3.0]: https://github.com/xianhong1208/morphyard/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/xianhong1208/morphyard/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/xianhong1208/morphyard/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/xianhong1208/morphyard/compare/v1.1.1...v1.2.0

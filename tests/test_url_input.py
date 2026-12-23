@@ -565,11 +565,11 @@ async def test_the_refusal_names_the_kind_of_address(address, kind):
 def test_request_argument_logging_cuts_urls_to_their_host():
     """TC-URL-034: the debug log of tool arguments keeps only scheme://host:port of a url
     (also inside pdf_merge items), never the path, query or credentials."""
-    from src.middleware.request_logging import redact_url_args
+    from src.middleware.request_logging import describe_args
     args = {"url": "https://u:pw@files.test:8443/a/b.pdf?X-Amz-Signature=SECRET",
             "files": [{"url": "http://h.test/x?token=SECRET2"}, {"file_id": "f_1"}],
-            "text": "keep"}
-    out = repr(redact_url_args(args))
+            "output_name": "keep"}
+    out = repr(describe_args(args))
     assert "SECRET" not in out and "pw" not in out and "/a/b.pdf" not in out
     assert "https://files.test:8443/…" in out and "http://h.test/…" in out
     assert "f_1" in out and "keep" in out and args["url"].endswith("SECRET")

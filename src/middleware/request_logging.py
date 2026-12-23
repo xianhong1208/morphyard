@@ -2,51 +2,69 @@
 
 import json as _json
 import time
+from urllib.parse import urlsplit
 
 from src.log import get_api_logger, get_mcptools_logger
 
 
+# Text arguments logged as they are: names, formats and choices. Any other text (file
+# contents, passwords, watermark and header text, an argument added later) is logged by its
+# length only, so a new argument is private until it is listed here.
+LOGGED_TEXT_ARGS = frozenset({
+    "color", "file_name", "footer_align", "header_align", "image_format",
+    "level", "mime_type", "number_position", "order", "orientation", "output_name", "page_size",
+    "pages", "position", "source_format", "target_format", "tool",
+})
+# Ids that reach a stored file or a job: their first 8 characters, as in the other log lines.
+ID_ARGS = frozenset({"file_id", "job_id"})
+MAX_TEXT_ARG = 200
 
-def redact_url_args(value):
-    """A copy of tool arguments with the path and query of every `url` cut off (presigned
-    URLs carry secrets there; issue #35). Only scheme://host:port stays."""
+
+def describe_args(value, name: str = ""):
+    """A copy of tool arguments that is safe to log: no file contents, passwords or document
+    text, and of a `url` only scheme://host:port (presigned URLs carry secrets in the rest)."""
     if isinstance(value, dict):
-        out = {}
-        for k, v in value.items():
-            if k == "url" and isinstance(v, str):
-                from urllib.parse import urlsplit
-                try:
-                    parts = urlsplit(v.strip())
-                    out[k] = f"{parts.scheme}://{parts.netloc.rsplit('@', 1)[-1]}/…" if parts.netloc else "…"
-                except ValueError:
-                    out[k] = "…"
-            else:
-                out[k] = redact_url_args(v)
-        return out
+        return {k: describe_args(v, k) for k, v in value.items()}
     if isinstance(value, list):
-        return [redact_url_args(v) for v in value]
-    return value
+        return [describe_args(v, name) for v in value]
+    if value is None:
+        return None
+    if "password" in name.lower():
+        return "***"
+    if not isinstance(value, str):
+        return value
+    if name == "url":
+        try:
+            parts = urlsplit(value.strip())
+        except ValueError:
+            return "…"
+        return f"{parts.scheme}://{parts.netloc.rsplit('@', 1)[-1]}/…" if parts.netloc else "…"
+    if name in ID_ARGS and len(value) > 8:
+        return f"{value[:8]}…"
+    if name in LOGGED_TEXT_ARGS | ID_ARGS and len(value) <= MAX_TEXT_ARG:
+        return value
+    return f"<{len(value)} chars>"
+
 
 class RequestLogMiddleware:
     """Access log for every HTTP request and its response.
 
     MCP requests (POST /mcp etc.) have their JSON-RPC body parsed so the method and
     tool name are logged; other requests (e.g. /api/*) log the HTTP method and path.
-    The response side logs status code and elapsed time, plus the body at DEBUG level.
+    The response side logs status code and elapsed time, never the body: it carries the
+    text of documents, file contents and signed links.
     Health checks, docs and the landing page are not logged.
 
     Attributes:
         MCP_PATHS: Path prefixes treated as MCP.
         SKIP_PREFIXES: Path prefixes that are not logged (noise).
         SKIP_EXACT: Exact paths that are not logged.
-        MAX_BODY_LOG: Byte cap for the logged response body.
         QUIET_METHODS: MCP methods demoted to DEBUG (handshake / health checks).
     """
 
     MCP_PATHS = ["/mcp", "/messages", "/sse"]
     SKIP_PREFIXES = ["/health", "/docs", "/redoc", "/openapi.json", "/favicon"]
     SKIP_EXACT = {"/"}
-    MAX_BODY_LOG = 2000
     QUIET_METHODS = {"initialize", "notifications/initialized", "ping"}
 
     def __init__(self, app):
@@ -78,25 +96,12 @@ class RequestLogMiddleware:
             logger, kind = get_api_logger(), "API"
             logger.info(f"[{kind}_REQ] {label}")
 
-        captured = {"status": None, "content_type": "", "body": bytearray()}
+        status = None
 
         async def send_wrapper(message):
-            mtype = message["type"]
-            if mtype == "http.response.start":
-                captured["status"] = message["status"]
-                for k, v in message.get("headers", []):
-                    if k.lower() == b"content-type":
-                        captured["content_type"] = v.decode("latin-1")
-                        break
-            elif mtype == "http.response.body":
-                content_type = captured["content_type"]
-                if (content_type.startswith("application/json")
-                        or content_type.startswith("text/event-stream")) \
-                        and len(captured["body"]) < self.MAX_BODY_LOG:
-                    chunk = message.get("body", b"")
-                    captured["body"].extend(chunk[: self.MAX_BODY_LOG - len(captured["body"])])
-            # Forward every message immediately as-is and only tap a copy for logging,
-            # so SSE streams are never stalled
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
             await send(message)
 
         start = time.perf_counter()
@@ -104,11 +109,8 @@ class RequestLogMiddleware:
         ms = round((time.perf_counter() - start) * 1000)
 
         (logger.debug if quiet else logger.info)(
-            f"[{kind}_RESP] {label} -> {captured['status']} ({ms}ms)"
+            f"[{kind}_RESP] {label} -> {status} ({ms}ms)"
         )
-        if captured["body"]:
-            text = bytes(captured["body"]).decode("utf-8", "replace").strip().replace("\n", " ")
-            logger.debug(f"[{kind}_RESP_BODY] {label} {text}")
 
     def _should_skip(self, path: str) -> bool:
         """Decide whether a non-MCP path should be skipped.
@@ -186,7 +188,7 @@ class RequestLogMiddleware:
                 if args is not None:
                     logger.debug(
                         f"[MCP_REQ_ARGS] tool={tool} "
-                        f"args={_json.dumps(redact_url_args(args), ensure_ascii=False)}"
+                        f"args={_json.dumps(describe_args(args), ensure_ascii=False)}"
                     )
             else:
                 label = f"method={mcp_method}"
