@@ -141,15 +141,15 @@ uv run python scripts/mcp_smoke.py
 
 ## Deployment options
 
-- **Docker** — skip the system packages; the image ships every engine and font:
+- **Docker** — skip the system packages; the official image [`tonyhuang1101/morphyard`](https://hub.docker.com/r/tonyhuang1101/morphyard) (amd64 and arm64, one tag per release from 1.5.0) ships every engine and font:
 
   ```bash
-  docker build -t morphyard .
-  docker run -p 5055:5055 -v morphyard-data:/app/data -e MCP_GATE_URL=http://mcp-gate:4568 \
-    -e MORPHYARD_BASE_URL=http://127.0.0.1:5055 morphyard
+  docker run -d --name morphyard -p 5055:5055 -v morphyard-data:/app/data \
+    -e MCP_GATE_URL=http://mcp-gate:4568 -e MORPHYARD_BASE_URL=http://127.0.0.1:5055 \
+    tonyhuang1101/morphyard:latest
   ```
 
-  The `/app/data` volume keeps stored files and the download-link signing key across container re-creates.
+  The `/app/data` volume keeps stored files and the download-link signing key across container re-creates. To build the image yourself, run `docker build -t morphyard .` in a checkout.
 
 - **Directly on the host** with `uv run python main.py`, as in the quick start.
 
@@ -182,6 +182,9 @@ licence: LibreOffice (MPL-2.0), Pandoc (GPL-2.0-or-later), Poppler's utilities (
 (Apache-2.0) and the Noto CJK fonts (SIL OFL 1.1). These licences cover the tools, not the files
 you convert with them. The PDF page tools draw text with reportlab (BSD) and embed subsets of
 DejaVu Sans (Bitstream Vera licence) and Droid Sans Fallback (Apache-2.0), both of which allow
-embedding.
-you convert with them. The Python library pikepdf (MPL-2.0), used for PDF compression,
+embedding. The Python library pikepdf (MPL-2.0), used for PDF compression,
 encryption and metadata, bundles qpdf (Apache-2.0).
+
+In the Docker image, the engines and fonts are Debian packages. Their licence texts are in
+`/usr/share/doc/<package>/copyright`, and their source is available from
+[Debian](https://www.debian.org/distrib/packages) ([older versions](https://snapshot.debian.org/)).
