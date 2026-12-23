@@ -1,0 +1,162 @@
+name: Publish image
+
+# The official image, docker.io/tonyhuang1101/morphyard, for linux/amd64 and linux/arm64, pushed to Docker Hub when a
+# release tag vX.Y.Z is pushed: tagged X.Y.Z, X.Y and latest (a pre-release such as v1.5.0-rc.1 only X.Y.Z). The tag
+# must match pyproject.toml's version. Each platform is built and tested (scripts/docker_smoke.sh) on its own native
+# runner and pushed without a name; the tags are set only after both platforms passed.
+#
+# Pushing needs the repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN. Without them, by hand on a branch, or
+# in a pull request that changes the image, both platforms are still built and tested, nothing is pushed, and the run
+# ends green with a notice saying why.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - scripts/docker_smoke.sh
+      - .github/workflows/publish-image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # The one place the Docker Hub repository is written (the READMEs name it too)
+  IMAGE: tonyhuang1101/morphyard
+
+jobs:
+  plan:
+    name: Publish image (plan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      push: ${{ steps.plan.outputs.push }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: What to publish
+        id: plan
+        env:
+          HAVE_SECRETS: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          push=false
+          if [ "$REF_TYPE" = tag ] && [ "$REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $REF_NAME does not match pyproject.toml version $version"
+            exit 1
+          elif [ "$HAVE_SECRETS" != true ]; then
+            reason="The repository secrets DOCKERHUB_USERNAME / DOCKERHUB_TOKEN are not set"
+          elif [ "$REF_TYPE" != tag ]; then
+            reason="Not a release tag ($REF_NAME)"
+          else
+            push=true
+            reason="Release $REF_NAME"
+          fi
+          [ "$push" = true ] || echo "::notice title=Image not pushed::$reason. Both platforms are built and tested anyway."
+          { echo "version=$version"; echo "push=$push"; } | tee -a "$GITHUB_OUTPUT"
+
+  image:
+    name: Publish image (${{ matrix.arch }})
+    needs: plan
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          provenance: false
+          tags: morphyard:publish-check
+      - name: Test
+        run: |
+          docker image inspect --format '{{.Architecture}} {{.Size}} bytes' morphyard:publish-check
+          bash scripts/docker_smoke.sh morphyard:publish-check
+
+      - name: Log in to Docker Hub
+        if: needs.plan.outputs.push == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # The same layers from this builder's cache, plus labels, provenance and a package list (SBOM)
+      - name: Push without a tag
+        if: needs.plan.outputs.push == 'true'
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.title=Morphyard
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.plan.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+      - name: Keep the digest
+        if: needs.plan.outputs.push == 'true'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: mkdir digests && touch "digests/${DIGEST#sha256:}"
+      - uses: actions/upload-artifact@v4
+        if: needs.plan.outputs.push == 'true'
+        with:
+          name: digest-${{ matrix.arch }}
+          path: digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  tags:
+    name: Publish image (tags)
+    needs: [plan, image]
+    if: needs.plan.outputs.push == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Tag both platforms as one image
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          refs=(); for f in digests/*; do refs+=("$IMAGE@sha256:$(basename "$f")"); done
+          [ "${#refs[@]}" = 2 ] || { echo "expected 2 digests, got ${#refs[@]}"; exit 1; }
+          tags=(-t "$IMAGE:$VERSION")
+          case "$VERSION" in
+            *-*) ;;                                     # a pre-release: only its own tag
+            *) tags+=(-t "$IMAGE:${VERSION%.*}" -t "$IMAGE:latest") ;;
+          esac
+          docker buildx imagetools create "${tags[@]}" "${refs[@]}"
+          docker buildx imagetools inspect "$IMAGE:$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"

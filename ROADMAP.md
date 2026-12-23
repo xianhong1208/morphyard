@@ -38,7 +38,7 @@ or fetch URLs a document links to, and never run macros.
 
 **1.4.0 (2026-11-27), bigger jobs.** Results come back as download links that expire after an hour, with a `file_id` any tool takes as input, so big files no longer flood the model's context (results up to 10 MB still come inline too). Conversions over 20 s run as jobs with progress and can be cancelled. Files can be given by URL, with a guard that refuses internal addresses. Several files in one call, including for hosts that inject one upload per call (`store_file`). A `pipeline` tool chains steps on the server, e.g. merge, then compress, then watermark. Twenty-five MCP tools in all.
 
-**1.5.0 (2026-12-23), MCP Gate tool policy and clean logs.** Opt-in: only tools approved in MCP Gate are listed and callable, and its access rules apply to each token. The log files no longer hold file contents, passwords, document text or signed links.
+**1.5.0 (2026-12-23), MCP Gate tool policy, clean logs, official image.** Opt-in: only tools approved in MCP Gate are listed and callable, and its access rules apply to each token. The log files no longer hold file contents, passwords, document text or signed links. The Docker image is published on Docker Hub for amd64 and arm64.
 
 See [CHANGELOG.md](CHANGELOG.md) for the details.
 
