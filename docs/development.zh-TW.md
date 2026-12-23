@@ -29,7 +29,9 @@ AUTH_ENABLED=false SERVER_PORT=5056 MORPHYARD_BASE_URL=http://127.0.0.1:5056 MOR
 
 三層各自回答不同的問題 —— 邏輯對不對、引擎是否真的產出有效檔案、client 是否真的能使用這些工具 —— 而每一層都抓到過其他層抓不到的 bug，詳見 [docs/architecture.md](architecture.md#testing)。
 
-CI（`.github/workflows/ci.yml`）在每次 push 與對 `dev`、`main` 的 pull request 時跑這三層：先在 runner 上跑 ruff 與 pytest，再 build Docker image，並在容器內跑 `sweep_routes.py --strict`（被跳過的路線也算失敗）與 `mcp_smoke.py`，所以檢查到的引擎與字型就是實際出貨的那一套。
+CI（`.github/workflows/ci.yml`）在每次 push 與對 `dev`、`main` 的 pull request 時跑這三層：先在 runner 上跑 ruff 與 pytest，再 build Docker image，並在容器內跑 `sweep_routes.py --strict`（被跳過的路線也算失敗）與 `mcp_smoke.py`，所以檢查到的引擎與字型就是實際出貨的那一套。要自己執行 image 檢查：`docker build -t morphyard:ci . && bash scripts/docker_smoke.sh morphyard:ci`。
+
+推送發布 tag `vX.Y.Z` 會執行 `.github/workflows/publish-image.yml`：在 amd64 與 arm64 上建置並測試 image，再以 `X.Y.Z`、`X.Y` 與 `latest` 推到 Docker Hub。需要 repository secrets `DOCKERHUB_USERNAME` 與 `DOCKERHUB_TOKEN`；沒有設定時只建置與測試。
 
 ## 貢獻
 

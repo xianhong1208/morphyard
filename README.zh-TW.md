@@ -141,15 +141,15 @@ uv run python scripts/mcp_smoke.py
 
 ## 部署方式
 
-- **Docker** —— 不必安裝系統套件，image 內建所有引擎與字型：
+- **Docker** —— 不必安裝系統套件，官方 image [`tonyhuang1101/morphyard`](https://hub.docker.com/r/tonyhuang1101/morphyard)（amd64 與 arm64，從 1.5.0 起每個版本一個 tag）內建所有引擎與字型：
 
   ```bash
-  docker build -t morphyard .
-  docker run -p 5055:5055 -v morphyard-data:/app/data -e MCP_GATE_URL=http://mcp-gate:4568 \
-    -e MORPHYARD_BASE_URL=http://127.0.0.1:5055 morphyard
+  docker run -d --name morphyard -p 5055:5055 -v morphyard-data:/app/data \
+    -e MCP_GATE_URL=http://mcp-gate:4568 -e MORPHYARD_BASE_URL=http://127.0.0.1:5055 \
+    tonyhuang1101/morphyard:latest
   ```
 
-  `/app/data` volume 讓暫存檔案與下載連結的簽章金鑰在重建容器後仍然保留。
+  `/app/data` volume 讓暫存檔案與下載連結的簽章金鑰在重建容器後仍然保留。想自己 build，在 checkout 裡執行 `docker build -t morphyard .`。
 
 - **直接在主機上**以 `uv run python main.py` 執行，如快速開始所示。
 
@@ -181,6 +181,8 @@ Morphyard 本身的程式碼是 MIT,且不使用任何 AGPL 函式庫(不用 PyM
 Pandoc(GPL-2.0-or-later)、Poppler 工具(GPL)、Tesseract(Apache-2.0)與 Noto CJK 字型
 (SIL OFL 1.1)。這些授權規範的是工具本身,不是你用它們轉出來的檔案。PDF 頁面工具以 reportlab(BSD)
 繪製文字,並內嵌 DejaVu Sans(Bitstream Vera 授權)與 Droid Sans Fallback(Apache-2.0)的子集,
-兩者都允許內嵌。
-(SIL OFL 1.1)。這些授權規範的是工具本身,不是你用它們轉出來的檔案。用於 PDF 壓縮、加密與中繼資料的 Python 函式庫 pikepdf(MPL-2.0)
+兩者都允許內嵌。用於 PDF 壓縮、加密與中繼資料的 Python 函式庫 pikepdf(MPL-2.0)
 內含 qpdf(Apache-2.0)。
+
+Docker image 裡的引擎與字型都是 Debian 套件，授權全文在 `/usr/share/doc/<套件>/copyright`，原始碼可從
+[Debian](https://www.debian.org/distrib/packages) 取得（[舊版本](https://snapshot.debian.org/)）。
