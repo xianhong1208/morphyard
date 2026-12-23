@@ -115,6 +115,24 @@ Morphyard 會把每個結果檔案在伺服器上保留一小段時間，並發�
 
 暫存區放不下某個結果時，工具會回傳錯誤，說明是哪個上限、何時可以重試，而且這個結果的任何部分都不會留下（`pdf_split` 要嘛整組存好，要嘛完全不存）。結果本身就超過每人或整體上限時，會直接告知永遠放不下。
 
+### 「Server-sent event exceeded the 1048576 byte limit」
+
+這個錯誤來自 client。Python 版 MCP SDK（2.x）以及以它為基礎的 FastMCP，會拒收超過 1 MB 的單筆事件，而內嵌檔案的回覆可能就是一筆很大的事件。較慢的轉換和 pipeline 會用這種方式回覆，所以超過約 0.75 MB 的內嵌結果可能失敗，較快的工具卻正常。Claude Code 可以正常接收（以 5 MB 的事件測試過）。
+
+兩邊擇一調整即可：
+
+- **調整 client**（保留內嵌檔案）：調高或取消限制。
+
+  ```python
+  from fastmcp import Client
+  from fastmcp.client.transports import StreamableHttpTransport
+
+  client = Client(StreamableHttpTransport("http://localhost:5055/mcp", max_sse_event_size=None))
+  ```
+
+  `None` 表示不限制，填數字則是位元組數。只用 MCP SDK 時，把同一個參數傳給 `streamable_http_client`。
+- **調整伺服器**（影響所有 client）：設定 `MORPHYARD_INLINE_MAX_MB=0.7`，較大的檔案就只給連結。這個門檻以單一檔案計算，所以一次回傳好幾個小檔時，加起來仍可能超過 1 MB；改用 `MORPHYARD_RESULT_DELIVERY=link` 可以一併避免。只看得懂內嵌檔案的 host，不會顯示改以連結回傳的檔案。
+
 ### 用 file_id 串接工具
 
 每個接收檔案的工具都可以用 `file_id` 取代 `file_content`（`pdf_merge` 的項目也可以用 `{file_id}` 取代 `{file_content, file_name}`）。檔案直接從暫存區讀取，因此多步驟的工作不會把結果再送回模型：

@@ -13,6 +13,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The log files no longer hold file contents, passwords, document text or signed links. Every release so far wrote the full arguments of each tool call to `logs/mcptools/` (the base64 file, and the passwords given to `pdf_protect`, `pdf_unlock` and `pdf_metadata`), and the first 2,000 bytes of each reply, whatever `LOG_LEVEL` was. Now names, formats, page ranges, numbers and switches are logged, passwords appear as `***`, ids by their first 8 characters, any other text by its length, and replies not at all. **After updating, delete the old files in `logs/`** (in Docker, `/app/logs`): they may hold documents and passwords.
 
 ### Changed
+- Docs: what to do when a Python MCP client refuses a large inline result with "Server-sent event exceeded the 1048576 byte limit" ([Delivery modes](docs/configuration.md#delivery-modes)).
 - `GET /health` has a `tool_policy` block (`{"status": "disabled", "enabled": false}` while off); a `closed` tool policy makes `status` `degraded`.
 
 ## [1.4.0] — 2026-11-27
