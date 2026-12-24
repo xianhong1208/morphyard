@@ -337,6 +337,19 @@ def test_on_lists_only_approved_tools_and_reports_the_rest(monkeypatch, rsa_key,
     assert stat.S_IMODE(cache.stat().st_mode) == 0o600
 
 
+def test_the_hash_of_the_listed_tool_is_the_one_enforced(monkeypatch, rsa_key, tmp_path):
+    """TC-TPOL-026: MCP Gate approves what tools/list shows it. The hash of every tool as sent must be the one
+    this server checks, or an approved tool stays hidden (tools that take `files` once did)."""
+    gate = FakeGate()
+    app = _build_app(monkeypatch, rsa_key, gate, tmp_path)
+    enforced = _hashes()
+    gate.approved = set(enforced.values())
+    with TestClient(app, base_url=BASE_URL) as c:
+        listed = _rpc(c, _token(rsa_key), "tools/list").json()["result"]["tools"]
+    assert {t["name"]: hooks.tool_hash(t) for t in listed} == enforced
+    assert len(listed) == len(SNAPSHOT_NAMES)
+
+
 def test_on_a_deny_rule_hides_the_tool_from_that_token_only_within_one_poll(monkeypatch, rsa_key, tmp_path):
     """TC-TPOL-011: a deny rule for a user hides the tool from that user's tokens (call refused as
     unknown), not from others; removing it applies at the next poll."""

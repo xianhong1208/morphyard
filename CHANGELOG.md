@@ -18,6 +18,9 @@ Opening the server's address now shows a web app. **Check before updating:** the
 ### Changed
 - The READMEs start with Morphyard on its own, one Docker command without MCP Gate. `AUTH_ENABLED=false` is a supported way to run it on your own computer or a trusted network. The default stays: authentication on.
 
+### Fixed
+- With the MCP Gate tool policy on (off by default), `pdf_merge`, `images_to_pdf` and `pipeline` stayed hidden after they were approved in MCP Gate: Morphyard checked another form of their definition than the one MCP Gate lists. **After updating, look at these three tools in MCP Gate and approve them again if they are pending.**
+
 ### Security
 - With `AUTH_ENABLED=false`, a website could point its own name at your server (DNS rebinding) and use `/mcp` through your browser. Without sign-in the server now answers only at an IP address, a local name, or the names in `MORPHYARD_BASE_URL` and `MORPHYARD_PUBLIC_URL`; others get `421 host_not_allowed`. **If you run without authentication and open Morphyard at a domain name, set `MORPHYARD_BASE_URL` to it.** Servers with authentication on were not affected.
 
