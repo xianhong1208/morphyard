@@ -45,6 +45,8 @@ from typing import Annotated, Any
 from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_access_token, get_context
+from fastmcp.tools import Tool
+from fastmcp.utilities.json_schema import dereference_refs
 from fastmcp.utilities.types import File
 from mcp_types import ResourceLink
 from pydantic import Field
@@ -342,7 +344,7 @@ class Reply(Enum):
 # with the same reply the tool would have given (`finished_reply`).
 # ------------------------------------------------------------------------
 
-# Each job tool's reply shape, by tool name (job_status answers in the tool's shape).
+# Each tool's reply shape, by tool name (job_status answers in the tool's shape).
 _REPLIES: dict[str, "Reply"] = {}
 
 JOB_HINT = ("Long conversions continue in the background: when the reply says the work is "
@@ -363,6 +365,8 @@ class KeptResult:
     outputs: list[tuple[str, str, int]] = field(default_factory=list)  # (format, name, size)
     report: Any = None
     memory: OpResult | None = None
+    notices: list[str] = field(default_factory=list)  # OpResult.notices, for the web app
+    pages: list[int | None] = field(default_factory=list)  # per file, for the web app
 
 
 async def _keep_job_result(reply: "Reply", job: Job, result: OpResult) -> KeptResult:
@@ -568,9 +572,9 @@ def add_operation_tool(
     if progress:
         params.append(inspect.Parameter("ctx", _KW, default=None, annotation=Context))
 
+    _REPLIES[name] = reply  # every tool: the web app runs all of them as jobs
     as_job = op.takes_slot
     if as_job:
-        _REPLIES[name] = reply
         # After the first paragraph: FastMCP drops everything from a docstring's first section
         # header ("Args:", "Typical usage:") on, so a hint at the end would never be seen.
         first, _, rest = inspect.cleandoc(description).partition("\n\n")
@@ -596,5 +600,18 @@ def add_operation_tool(
     tool.__signature__ = inspect.Signature(params, return_annotation=returns)
     tool.__annotations__ = {p.name: p.annotation for p in params} | {"return": returns}
     if reply is Reply.REPORT:
-        return mcp.tool()(tool)
-    return mcp.tool(output_schema=None)(tool)
+        add_tool(mcp, tool)
+    else:
+        add_tool(mcp, tool, output_schema=None)
+    return tool
+
+
+def add_tool(mcp: FastMCP, function: Callable, **options: Any) -> None:
+    """Register ``function`` as an MCP tool whose schema has no ``$ref``.
+
+    FastMCP inlines them itself, but only in what ``tools/list`` sends. The tool policy hashes the
+    registered tool, so with a ``$ref`` left in, its hash differs from the one MCP Gate took from
+    ``tools/list``, and a tool approved there would stay hidden here.
+    """
+    tool = Tool.from_function(function, **options)
+    mcp.add_tool(tool.model_copy(update={"parameters": dereference_refs(tool.parameters)}))

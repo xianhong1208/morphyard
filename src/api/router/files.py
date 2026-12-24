@@ -19,8 +19,9 @@ from src.domain.files import get_signer, get_store
 router = APIRouter(tags=["Files"])
 
 FILES_PREFIX = "/files/"
-# Paths whose query string is a signature (downloads here, uploads in uploads.py).
-SIGNED_PREFIXES = (FILES_PREFIX, "/uploads/")
+# Paths whose query string is a signature (downloads here, uploads in uploads.py) or a sign-in's
+# code and state (web_session.py).
+SIGNED_PREFIXES = (FILES_PREFIX, "/uploads/", "/api/web/sign-in")
 
 _NOT_FOUND = {
     "error": "not_found",
@@ -43,6 +44,11 @@ def content_disposition(name: str) -> str:
     return f"attachment; filename=\"{fallback or 'file'}\"; filename*=UTF-8''{quote(name, safe='')}"
 
 
+def attachment_headers(name: str) -> dict[str, str]:
+    """The headers every stored file is sent with, whoever may download it."""
+    return {**_SECURITY_HEADERS, "Content-Disposition": content_disposition(name)}
+
+
 def _not_found() -> JSONResponse:
     return JSONResponse(status_code=404, content=_NOT_FOUND, headers=_SECURITY_HEADERS)
 
@@ -61,9 +67,7 @@ async def download(file_id: str, name: str, request: Request):
     path = store.blob_path(file_id)
     if path is None:
         return _not_found()
-    headers = dict(_SECURITY_HEADERS)
-    headers["Content-Disposition"] = content_disposition(meta.name)
-    return FileResponse(path, media_type=meta.mime, headers=headers)
+    return FileResponse(path, media_type=meta.mime, headers=attachment_headers(meta.name))
 
 
 class _RedactFileQueries(logging.Filter):

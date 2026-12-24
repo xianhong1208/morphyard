@@ -83,12 +83,15 @@ class OpResult:
 
     summary  the one-paragraph text the tool shows next to its files;
     files    the produced files (empty for a report, or when nothing was done);
-    report   the data a report operation answers with (dict or str).
+    report   the data a report operation answers with (dict or str);
+    notices  codes for what the person should know about the result. The summary says the same
+             in words written for a model; the web app has its own words for each code.
     """
 
     summary: str = ""
     files: list[OutputFile] = field(default_factory=list)
     report: Any = None
+    notices: list[str] = field(default_factory=list)
 
 
 Notify = Callable[[str], Awaitable[None]]

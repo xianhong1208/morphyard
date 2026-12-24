@@ -1,0 +1,350 @@
+{
+  "tagline": "轉檔與 PDF 工具",
+  "all_tools": "全部工具",
+  "other_language": "English",
+  "sign_out": "登出",
+  "about": "讓 AI 助理使用",
+  "licences": "授權條款",
+  "loading": "載入中…",
+  "try_again": "再試一次",
+  "server_says": "伺服器的說明（英文）",
+  "start": {
+    "title": "檔案從這裡出發",
+    "drop": "把檔案拖到這裡",
+    "limit": "或點一下選擇檔案，單檔上限 {mb} MB。",
+    "kept": "檔案會在 {minutes} 分鐘後從伺服器刪除。"
+  },
+  "files": {
+    "title": "{count} 個檔案",
+    "add": "加入檔案",
+    "clear": "重新開始",
+    "remove": "移除 {name}",
+    "up": "把 {name} 往上移",
+    "down": "把 {name} 往下移",
+    "uploading": "正在上傳 {name}",
+    "unknown_format": "無法辨識格式",
+    "download": "下載 {name}",
+    "pages": "{count} 頁",
+    "download_all": "下載全部 {count} 個",
+    "download_one": "下載",
+    "chosen": "已選 {count} 個給下一個工具",
+    "one_only": "多數工具一次處理一個檔案，只勾選一個就會顯示。"
+  },
+  "trip": {
+    "label": "目前的步驟",
+    "origin": "原始檔案",
+    "next": "下一站",
+    "smaller": "縮小了 {percent}%"
+  },
+  "map": {
+    "label": "工具",
+    "none": "沒有工具能同時處理這些檔案。請少選一些，或重新開始。",
+    "none_one": "這裡沒有能處理這種檔案的工具。",
+    "not_allowed": "你還不能使用任何工具。請 MCP Gate 管理員核准 Morphyard 的工具。"
+  },
+  "lines": {
+    "convert": "轉檔",
+    "pages": "頁面",
+    "finish": "完稿",
+    "protect": "保護與資訊"
+  },
+  "tools": {
+    "convert": {
+      "name": "轉檔",
+      "about": "換成另一種格式",
+      "target": "轉成",
+      "keep_layout": "無法保留版面時就不要轉"
+    },
+    "extract-text": {
+      "name": "擷取文字",
+      "about": "取出文字，掃描檔會自動辨識"
+    },
+    "pdf-to-images": {
+      "name": "PDF 轉圖片",
+      "about": "每頁存成一張圖",
+      "dpi_100": "100 DPI，檔案小",
+      "dpi_150": "150 DPI，螢幕閱讀",
+      "dpi_300": "300 DPI，列印"
+    },
+    "images-to-pdf": {
+      "name": "圖片轉 PDF",
+      "about": "多張圖片合成一份 PDF，一張一頁",
+      "order": "頁面順序就是檔案由上到下的順序。"
+    },
+    "merge": {
+      "name": "合併",
+      "about": "多份 PDF 接成一份",
+      "order": "由上到下依序合併。",
+      "bookmarks": "每份檔案加上書籤"
+    },
+    "split": {
+      "name": "拆分",
+      "about": "把一份 PDF 拆成好幾份",
+      "each": "每份頁數",
+      "parts": "共 {pages} 頁，會拆成 {count} 份。"
+    },
+    "extract-pages": {
+      "name": "取出頁面",
+      "about": "只留下需要的頁"
+    },
+    "delete-pages": {
+      "name": "刪除頁面",
+      "about": "移除不要的頁"
+    },
+    "reorder": {
+      "name": "重排頁面",
+      "about": "調整頁面的順序",
+      "order": "新的順序",
+      "how": "每一頁都要列出一次，例如 3,1,2,4-10。",
+      "reverse": "整份倒過來"
+    },
+    "rotate": {
+      "name": "旋轉",
+      "about": "把方向不對的頁面轉正",
+      "degrees": "旋轉",
+      "by_90": "向右 90°",
+      "by_180": "上下顛倒 180°",
+      "by_270": "向左 90°"
+    },
+    "compress": {
+      "name": "壓縮",
+      "about": "縮小 PDF 檔案",
+      "level": "程度",
+      "lossless": "畫質不變",
+      "lossless_about": "頁面看起來完全相同，縮小幅度最少。",
+      "balanced": "平衡",
+      "balanced_about": "圖片降到 150 DPI，適合用電子郵件寄送。",
+      "small": "檔案最小",
+      "small_about": "圖片降到 96 DPI，看得出比較模糊。"
+    },
+    "watermark": {
+      "name": "浮水印",
+      "about": "在頁面上加文字或圖片",
+      "kind": "浮水印類型",
+      "text": "文字",
+      "image": "圖片（PNG 或 JPG）",
+      "example": "例如：草稿",
+      "size": "文字大小",
+      "color": "顏色",
+      "scale": "圖片大小",
+      "opacity": "濃淡",
+      "diagonal": "對角線",
+      "center": "置中",
+      "tiled": "鋪滿整頁"
+    },
+    "page-numbers": {
+      "name": "頁碼與頁首",
+      "about": "加上頁碼、頁首或頁尾",
+      "format": "頁碼樣式",
+      "words": "第 {page} 頁，共 {total} 頁",
+      "none": "不加頁碼",
+      "first": "起始號碼",
+      "header": "頁首文字",
+      "footer": "頁尾文字",
+      "skip_first": "第一頁不加"
+    },
+    "protect": {
+      "name": "加密",
+      "about": "設定密碼，或限制可以做的事",
+      "open_about": "打開檔案時需要。留空代表任何人都能打開。",
+      "allowed": "允許的動作",
+      "print": "列印",
+      "copy": "複製文字和圖片",
+      "modify": "修改內容",
+      "annotate": "加註解",
+      "fill": "填寫表單",
+      "owner": "擁有者密碼",
+      "owner_about": "之後可用它解除限制，不能和開啟密碼相同。",
+      "keep": "請妥善保存密碼，遺失後無法找回。"
+    },
+    "unlock": {
+      "name": "解鎖",
+      "about": "移除你知道的密碼",
+      "password": "目前的密碼",
+      "which": "檔案如果有限制動作，要輸入擁有者密碼。"
+    },
+    "info": {
+      "name": "文件資訊",
+      "about": "查看 PDF 的作者、標題與隱藏資料",
+      "when": "只有打開時需要密碼的 PDF 才要填。"
+    },
+    "clean": {
+      "name": "清除資訊",
+      "about": "移除作者與隱藏資料",
+      "always": "會移除作者、標題、日期等文件資訊。",
+      "also": "一併移除",
+      "authors": "註解上的姓名",
+      "attachments": "附加檔案",
+      "scripts": "指令碼（部分表單可能無法自動計算）"
+    },
+    "inspect": {
+      "name": "檢查檔案",
+      "about": "查看格式、頁數與可轉換的格式"
+    }
+  },
+  "options": {
+    "name": "檔名",
+    "name_default": "留空會自動命名",
+    "none": "這個工具不需要設定。",
+    "image_format": "圖片格式",
+    "resolution": "解析度",
+    "pages": "頁面範圍",
+    "pages_all": "全部頁面",
+    "pages_how": "例如 1-3,7；10- 代表第 10 頁到最後。",
+    "page_count": "這份 PDF 有 {count} 頁。",
+    "paper": "紙張大小",
+    "paper_fit": "和圖片相同",
+    "orientation": "方向",
+    "orientation_auto": "自動",
+    "orientation_portrait": "直式",
+    "orientation_landscape": "橫式",
+    "position": "位置",
+    "open_password": "開啟密碼"
+  },
+  "formats": {
+    "documents": "文件",
+    "sheets": "試算表",
+    "slides": "簡報",
+    "images": "圖片",
+    "text": "純文字與標記",
+    "other": "其他"
+  },
+  "run": {
+    "back": "選其他工具",
+    "cancel": "取消",
+    "sending": "準備開始…",
+    "queued": "等待其他轉檔完成，目前排在第 {place} 位",
+    "running": "處理中，已經 {seconds} 秒"
+  },
+  "obstacles": {
+    "no_file": "請先加入或勾選至少 {count} 個檔案。",
+    "no_file_one": "請先加入或勾選檔案。",
+    "too_few": "這個工具至少需要 {count} 個檔案，請再加入或勾選檔案。",
+    "too_many": "這個工具一次最多處理 {count} 個檔案，請少選一些。",
+    "too_many_one": "這個工具一次只能處理一個檔案，請只勾選一個。",
+    "wrong_format": "這個工具不能處理 {name}。",
+    "wrong_format_pdf": "這個工具只處理 PDF，{name} 不是 PDF。請先轉成 PDF。",
+    "needs_scope": "你的帳號還不能執行這個工具，需要 MCP Gate 的 {scope} 權限。"
+  },
+  "notices": {
+    "layout_reflowed": "文字和圖片都保留了，但版面、字型和表格是重新排過的，使用前請先檢查。原檔的圖片可能會集中在文件最後。",
+    "intermediate_format": "轉換時經過另一種格式，樣式細節可能和原檔略有不同。",
+    "already_small": "這份 PDF 已經很精簡，所以保持原樣。",
+    "not_encrypted": "這份 PDF 沒有密碼或限制，不需要解鎖。",
+    "nothing_removed": "沒有需要清除的資訊。",
+    "lower_resolution": "尺寸太大的頁面已降低解析度儲存。"
+  },
+  "sign_in": {
+    "title": "登入 Morphyard",
+    "about": "可以使用哪些工具，由你的 MCP Gate 帳號決定。",
+    "mcp_gate": "用 MCP Gate 登入",
+    "or": "或使用個人存取 token",
+    "only_token": "請在 MCP Gate 為 Morphyard 建立個人存取 token，再貼到這裡。Morphyard 使用 https 網址時，才能直接到 MCP Gate 的頁面登入。",
+    "token": "個人存取 token",
+    "submit": "登入"
+  },
+  "missing": {
+    "title": "這裡沒有頁面",
+    "tool_title": "你目前不能使用這個工具",
+    "tool_about": "它可能還在等 MCP Gate 核准，或你的帳號沒有這個工具的權限。"
+  },
+  "errors": {
+    "unknown": "發生錯誤。",
+    "offline": "連不上伺服器。請檢查網路後再試一次。",
+    "unexpected_answer": "伺服器的回應無法辨識。請重新整理頁面再試一次。",
+    "internal_error": "轉換時發生未預期的錯誤，詳情請看伺服器的日誌。",
+    "conversion_failed": "這個檔案無法轉換，可能已經損壞或有密碼保護。",
+    "unsupported_format": "不支援這種檔案格式。",
+    "no_conversion_path": "用目前的設定，這個檔案無法轉成那種格式。",
+    "operation_refused": "這個工具不能處理這個檔案。",
+    "pdf_password_required": "這份 PDF 有密碼保護。",
+    "pdf_encrypted": "這份 PDF 有加密，工具無法修改。請先解鎖。",
+    "pdf_engine_missing": "伺服器缺少這個工具需要的元件，請通知管理員。",
+    "pdf_owner_password_required": "修改這份 PDF 需要擁有者密碼。",
+    "pdf_too_many_pages": "這份 PDF 的頁數超過這個工具的上限。",
+    "pdf_unreadable": "無法讀取這份 PDF，檔案可能已經損壞。",
+    "pdf_wrong_password": "密碼不正確。",
+    "pdf_invalid_request": "這個工具無法對這份 PDF 執行這項操作。",
+    "invalid_option": "有一項設定不正確。",
+    "invalid_options": "有一項設定不正確。",
+    "invalid_request": "伺服器看不懂這個要求。請重新整理頁面再試一次。",
+    "wrong_file_count": "檔案數量不符合這個工具的要求。",
+    "request_too_large": "送出的資料太大。",
+    "too_large": "這個檔案超過伺服器允許的大小。",
+    "empty": "這是空的檔案。",
+    "storage_full": "目前沒有空間存放更多檔案。請等舊檔案刪除後再試。",
+    "file_not_found": "檔案已經不在伺服器上。請重新開始並再上傳一次。",
+    "job_not_found": "伺服器已經沒有這次處理的紀錄。請再執行一次。",
+    "job_timeout": "轉換時間過長，已經停止。",
+    "too_many_jobs": "你已經有好幾個轉檔正在進行，請等其中一個完成。",
+    "server_busy": "伺服器忙碌中，請稍後再試。",
+    "quota_exceeded": "你使用這個工具的次數已達 MCP Gate 的上限，請稍後再試。",
+    "tool_not_available": "你目前不能使用這個工具。",
+    "tool_needs_scope": "你的帳號還不能執行這個工具。",
+    "web_header_required": "瀏覽器送出的要求不完整。請重新整理頁面再試一次。",
+    "sign_in_required": "請先登入。",
+    "sign_in_off": "這台伺服器不需要登入。請重新整理頁面。",
+    "invalid_token": "這個 token 不能用在 Morphyard。它可能已經過期、被撤銷，或屬於其他服務。",
+    "mcp_gate_unreachable": "連不上 MCP Gate，目前無法登入。請稍後再試。",
+    "sign_in_denied": "MCP Gate 拒絕了這次登入。",
+    "sign_in_expired": "登入逾時，請重新登入。",
+    "sign_in_failed": "登入沒有成功，請重新登入。",
+    "client_not_approved": "MCP Gate 管理員核准「Morphyard web app」之後，大家才能登入。",
+    "mcp_gate_sign_in_unavailable": "這個網址不能使用 MCP Gate 的登入頁面，請改用個人存取 token。"
+  },
+  "places": {
+    "top-left": "左上",
+    "top-center": "中上",
+    "top-right": "右上",
+    "bottom-left": "左下",
+    "bottom-center": "中下",
+    "bottom-right": "右下"
+  },
+  "problems": {
+    "pages_empty": "請填寫頁面範圍。",
+    "pages_syntax": "看不懂「{entry}」。請用 1-3,7 這種寫法。",
+    "pages_range": "「{entry}」超出範圍，這份 PDF 共 {total} 頁。",
+    "pages_backwards": "「{entry}」的順序反了，請把較小的頁碼寫在前面。",
+    "pages_all": "這樣會刪掉所有頁面，請至少保留一頁。",
+    "order_empty": "請填寫新的順序。",
+    "order_repeats": "重複列出的頁面：{pages}。",
+    "order_misses": "還沒列出的頁面：{pages}。",
+    "whole_number": "請填寫整數。",
+    "too_many_parts": "這樣會超過 {most} 份檔案，每份請至少 {least} 頁。",
+    "too_many_images": "一次最多 {most} 頁，請縮小頁面範圍。",
+    "watermark_text": "請填寫浮水印文字。",
+    "watermark_image": "請選擇圖片。",
+    "image_too_large": "圖片不能超過 {mb} MB。",
+    "text_too_long": "文字不能超過 {most} 個字。",
+    "nothing_to_add": "請選擇頁碼樣式，或填寫頁首、頁尾。",
+    "password": "請填寫密碼。",
+    "owner_password": "要限制動作，必須設定擁有者密碼。",
+    "same_passwords": "兩組密碼不能相同。"
+  },
+  "answer": {
+    "title": "結果",
+    "no_text": "沒有找到文字。",
+    "copy": "複製",
+    "locked": "要先輸入密碼，才能讀取這份 PDF 的資訊。",
+    "nothing": "無",
+    "yes": "有",
+    "no": "沒有",
+    "format": "格式",
+    "pages": "頁數",
+    "converts_to": "可轉換成",
+    "author": "作者",
+    "subject": "主旨",
+    "keywords": "關鍵字",
+    "creator": "建立程式",
+    "producer": "PDF 產生程式",
+    "creationdate": "建立時間",
+    "moddate": "修改時間",
+    "version": "PDF 版本",
+    "encrypted": "加密",
+    "restricted": "動作限制",
+    "commenters": "註解作者",
+    "attachments": "附加檔案",
+    "scripts": "指令碼",
+    "document_title": "標題"
+  }
+}

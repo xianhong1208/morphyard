@@ -40,4 +40,6 @@ def register_error_handlers(app: FastAPI):
         retry_after = exc.details.get("retry_after_sec")
         if retry_after is not None:
             headers["Retry-After"] = str(int(retry_after))
+        if status_code == 401:
+            headers["WWW-Authenticate"] = "Bearer"
         return JSONResponse(status_code=status_code, content=response_body, headers=headers)

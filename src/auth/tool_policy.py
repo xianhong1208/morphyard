@@ -27,7 +27,8 @@ or not the revocation feed itself is enabled. The last policy received is cached
 recommends) hides every tool, ``open`` lists and runs every tool until the first answer.
 
 A pipeline runs other tools as steps; each step is checked, counted against the quotas and reported as if
-its tool were called directly, so neither a rule nor a quota can be bypassed through ``pipeline``.
+its tool were called directly, so neither a rule nor a quota can be bypassed through ``pipeline``. A run
+from the web app (``src/api/web/runs.py``) passes the same checks through ``ToolPolicy.run_call``.
 """
 
 from __future__ import annotations
@@ -37,15 +38,20 @@ import os
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterable, Iterator, Mapping, Optional
+from types import SimpleNamespace
+from typing import Any, Awaitable, Callable, Iterable, Iterator, Mapping, Optional, TypeVar
 
 import httpx
+from fastmcp.exceptions import ToolError
 from starlette.middleware import Middleware
 
 from src.auth import mcp_gate_hooks as hooks
+from src.domain.exceptions import DomainException
 from src.log import get_logger
 
 logger = get_logger("auth")
+
+T = TypeVar("T")
 
 HOOKS_SOURCE = "xianhong1208/MCP_Gate examples/mcp_gate_hooks.py at e849cb3 (MCP Gate 1.7 development)"
 CACHE_FILE_NAME = "mcp_gate_policy.json"
@@ -165,6 +171,45 @@ class ToolPolicy:
             if verdict["decision"] == hooks.ACCESS_NEEDS_SCOPE:
                 raise hooks._refused(f"{label}: {hooks.scope_refusal(name, verdict['challenge'], claims)}",
                                      "denied", verdict["reason"])
+
+    async def listed(self, tool_names: Iterable[str]) -> dict[str, Optional[str]]:
+        """The tools the caller's ``tools/list`` would show, with the scope a call still needs (None: may
+        be called)."""
+        pinning = self.pinning
+        await pinning._ensure_started()
+        claims = pinning._token_claims()
+        shown: dict[str, Optional[str]] = {}
+        for name in tool_names:
+            tool = await self.server.get_tool(name) if self.server is not None else None
+            digest = pinning._note(tool) if tool is not None else None
+            if digest is None or not pinning.is_allowed(digest):
+                continue
+            verdict = pinning.access(name, claims)
+            if verdict["decision"] != hooks.ACCESS_HIDDEN:
+                shown[name] = verdict["challenge"] if verdict["decision"] == hooks.ACCESS_NEEDS_SCOPE else None
+        return shown
+
+    async def run_call(self, name: str, run: Callable[[], Awaitable[T]]) -> T:
+        """Run ``run()`` as a direct call of the tool ``name`` that did not come through MCP.
+
+        It passes the same two middleware as ``tools/call``, so approval, rules, scope and quotas are
+        checked and the call is reported exactly alike. A refusal is a DomainException.
+        """
+        context = SimpleNamespace(message=SimpleNamespace(name=name, meta=None),
+                                  fastmcp_context=SimpleNamespace(fastmcp=self.server))
+
+        async def checked(ctx):
+            return await self.pinning.on_call_tool(ctx, lambda _ctx: run())
+
+        try:
+            return await self.audit.on_call_tool(context, checked)
+        except ToolError as e:
+            outcome, reason = getattr(e, hooks._OUTCOME, (None, None))
+            if outcome not in ("denied", "not_found"):
+                raise  # the tool's own error
+            code = {"quota_exceeded": "quota_exceeded",
+                    "missing_scope": "tool_needs_scope"}.get(reason, "tool_not_available")
+            raise DomainException(str(e), code) from None
 
     def count_steps(self, tool_names: Iterable[str]) -> StepCalls:
         """Count every step against the caller's quotas, or refuse the pipeline and count none of them
@@ -293,6 +338,18 @@ def count_pipeline_steps(tool_names: Iterable[str]) -> Optional[StepCalls]:
     policy is off)."""
     tp = _tool_policy
     return tp.count_steps(tool_names) if tp is not None else None
+
+
+async def listed_tools(tool_names: Iterable[str]) -> dict[str, Optional[str]]:
+    """The tools the caller may see, with the scope a call still needs (all, None while the policy is off)."""
+    tp = _tool_policy
+    return await tp.listed(tool_names) if tp is not None else dict.fromkeys(tool_names)
+
+
+async def run_tool_call(name: str, run: Callable[[], Awaitable[T]]) -> T:
+    """Run a tool outside MCP under the tool policy (just ``run()`` while it is off)."""
+    tp = _tool_policy
+    return await tp.run_call(name, run) if tp is not None else await run()
 
 
 def tool_policy_status() -> dict[str, Any]:

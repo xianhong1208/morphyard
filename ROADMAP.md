@@ -42,13 +42,14 @@ or fetch URLs a document links to, and never run macros.
 
 **1.5.1 (2026-12-24), Docker without root.** The server in the Docker image runs as a normal user. Old log files are deleted automatically. MCP Gate 1.7's quotas apply and tool calls are reported to it, when the tool policy is on.
 
+**1.6.0 (2026-12-24), web app.** Every tool that works on a file has a page in the browser: drop files, choose options, download the result or go on with it in the next tool. In English and Traditional Chinese. People sign in through MCP Gate or with a token, which can be switched off on a trusted network, and Morphyard runs without MCP Gate from one Docker command.
+
 See [CHANGELOG.md](CHANGELOG.md) for the details.
 
 ## Next
 
 | Version | What you get |
 |---|---|
-| **1.6: web app** | A **page for every tool** in the browser: drop files, pick options, download the result. **Sign-in through MCP Gate**, which can be switched off for use on a trusted LAN. In **English and Traditional Chinese**. |
 | **1.7: what agents ask for most** | **Searchable PDFs** from scans (OCR text layer). **Tables in a PDF to XLSX or CSV.** **Fill in and flatten PDF forms.** **HEIC and AVIF** images, and image **resize, compress and EXIF removal**. **Sanitise** a document (scripts, embedded files, links). **Repair** a damaged PDF. |
 | **1.8: audio and video** | **Convert and compress** audio and video, **trim** them, **extract the audio** from a video, make a **GIF** from a clip, and convert **subtitles** between SRT, VTT and ASS. |
 | **1.9: more formats** | **HTML to PDF** with full page layout; **emails** (EML, MSG); **e-books** (through Calibre); **data formats**; **archives**; **SVG**. |

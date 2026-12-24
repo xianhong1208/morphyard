@@ -14,7 +14,7 @@ server:
 # Bearer tokens are verified against MCP Gate's JWKS (RS256, offline after the first fetch).
 # `base_url` is the address this server is reached at; the token audience is derived from it
 # (`<base_url>/mcp`) and must equal what MCP Gate registered for this service.
-# Set AUTH_ENABLED=false only for local experiments.
+# AUTH_ENABLED=false runs Morphyard on its own, open to anyone who can reach it (docs/configuration.md -> "Who can use it").
 auth:
   enabled: ${AUTH_ENABLED:-true}
   issuer: "${MCP_GATE_URL:-http://localhost:4568}"
@@ -97,6 +97,13 @@ fetch:
   allow: "${MORPHYARD_URL_ALLOW:-}"          # e.g. 192.168.1.0/24,nas.lan (LAN hosts that may be fetched)
   deny: "${MORPHYARD_URL_DENY:-}"            # networks / host names never fetched, even when allowed
   timeout_sec: ${MORPHYARD_URL_TIMEOUT_SEC:-60}   # the whole fetch, redirects included
+
+# The web app's API (/api/web). With authentication on it takes the same MCP Gate tokens as /mcp;
+# with authentication off anyone who can reach the server can use it, and each browser sees only its
+# own files. sign_in: off does the same for the web app alone, while /mcp keeps asking for tokens.
+web:
+  enabled: ${MORPHYARD_WEB_ENABLED:-true}
+  sign_in: "${MORPHYARD_WEB_SIGN_IN:-auto}"     # auto (follow auth.enabled) | off
 
 modules:
   enabled:

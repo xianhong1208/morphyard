@@ -41,6 +41,14 @@ src/
 │   └── uploads.py          pending single-use uploads (in memory) for create_upload
 ├── api/router/files.py     GET/HEAD /files/<id>/<name>?exp&sig (signature-only, same 404 for every refusal)
 ├── api/router/uploads.py   PUT /uploads/<id>?exp&max&sig (signature-only, size cap on the stream, owner quota)
+├── api/router/web.py       /api/web: the web app's endpoints (tools, upload, run, download)
+├── api/router/web_pages.py /, /tools/<tool>, /assets: the web app's pages (static/web, built from frontend/)
+├── api/router/web_session.py  /api/web/session and /sign-in: signing in and out
+├── api/web/
+│   ├── caller.py           Who is calling: a session, a bearer token, or a browser id cookie while sign-in is off
+│   ├── sign_in.py          Sessions: MCP Gate's sign-in page or a pasted token
+│   ├── gate_client.py      Morphyard as an OAuth client of MCP Gate (registration, code flow, renewal)
+│   └── runs.py             A tool run as a job, through the tool policy
 ├── auth/                   OAuth 2.1 resource-server wiring (JWKS verification, revocation feed)
 └── fastmcp_tools/          MCP tool layer: thin wrappers over the operations
     ├── operation_tool.py      add_operation_tool(): signature from the operation's model, inputs, reply shape and delivery
@@ -218,6 +226,28 @@ The MCP tools are built from it by `add_operation_tool()`: the tool's parameters
 - **Cancel:** `task.cancel()`; `CliEngine._run_command` kills the engine's process group on cancellation, and the `async with conversion_slot()` releases the slot. Work in a thread (pikepdf, Pillow, pypdf) cannot be interrupted: it finishes in the background and its result is dropped.
 - **Limits:** per owner and in all at submission, `max_sec` with `asyncio.timeout` around the whole job; finished jobs are pruned lazily after `keep_sec` (the file TTL). In memory only: a restart loses jobs.
 
+## Web pages
+
+`frontend/` is a React app built with Vite into `static/web`, which is committed and served by `src/api/router/web_pages.py`; the Docker image needs no Node. CI fails when the committed build is not what the sources build to.
+
+- **One document for every address.** The script shows the page of the address. `/` and `/tools/<tool>` are the app's; `/about` is the service page.
+- **What the server knows is not repeated.** Which tools a person may use, the formats and the limits come from `GET /api/web/tools`. `frontend/src/tools.js` adds the address, the map line and the form of each tool.
+- **The trip** (`frontend/src/trip.js`) holds the files the next tool gets and the steps that led to them. Going back to an earlier step keeps the later ones until a tool runs from there. It is a pure function, tested without a browser. It lives in the page's memory: a reload starts over.
+- **Page ranges** (`frontend/src/pages.js`) are checked before a run, so the page can say what is wrong next to the field. `tests/fixtures/page_ranges.json` holds the cases both this and the server's parsers must answer alike.
+- **Texts** are in `frontend/src/locales/`. The page shows its own words for the server's error and notice codes. Tests check that both languages have the same keys and that every error code in `src/` has a text.
+- **Nothing from other servers.** The Latin font is part of the build, Chinese uses the system's fonts, and the Content-Security-Policy allows this server only, with no inline script or style.
+
+## Web API
+
+`/api/web` (`src/api/router/web.py`) is what the web app's pages call. It runs the same operations as the MCP tools and shares their store, jobs and limits.
+
+- **Caller** (`src/api/web/caller.py`). With sign-in on, the token of the session or of the `Authorization` header goes through the same verifier as `/mcp` and the owner is its `sub`. With it off, the owner is the hash of a random id in an HttpOnly, SameSite=Strict cookie. A request that changes something and carries no bearer token needs the header `X-Morphyard-Web: 1`, which another site cannot send without a CORS preflight.
+- **Sign-in** (`src/api/web/sign_in.py`, `gate_client.py`). The server runs the authorization code flow with PKCE as a confidential client that it registered itself (RFC 7591) and keeps the tokens in memory; the browser holds a random session id. The `state` is tied to the browser with a cookie, which is Lax because MCP Gate's redirect comes from another site. MCP Gate is asked for the authorization page once before the browser is sent there, so an unknown client is registered again and an unapproved one is explained in the app. One renewal runs at a time per session and is shielded from a closed connection, because MCP Gate treats a second use of a refresh token as theft.
+- **Run** (`src/api/web/runs.py`). `POST /api/web/jobs` starts a job and answers once it is accepted (202) or refused. Inside the job, `ToolPolicy.run_call()` passes the run through the two MCP Gate middleware that `tools/call` uses, so there is one set of checks, and the report has the duration and outcome of the whole run. Options and files are checked after the policy; a refused run leaves no job. The result is a `KeptResult`, so `job_status` shows web jobs too.
+- **Notices.** `OpResult.notices` holds codes for what the person should know about a result (such as `layout_reflowed` or `already_small`). The MCP summary says the same in words written for a model.
+- **Errors** are `{"error": code, "message": ...}`; the pages go by the code. Option values are never repeated in an answer or a log line. An exception that is not a `DomainException` is answered as `internal_error` and its text goes to the log only.
+- **Conversions.** `registry.conversion_targets()` lists what `convert_document` can produce from each format, multi-hop paths included, with one breadth-first walk per format.
+
 ## Pipelines
 
 `src/domain/operations/pipeline.py` (issue #37) runs several operations in a row; `src/fastmcp_tools/pipeline_tool.py` is the `pipeline` MCP tool around it.
@@ -265,6 +295,8 @@ Plans computed with `allow_quality_loss=false` (`prefer_fidelity=True`):
 Morphyard is an OAuth 2.1 resource server. It issues no tokens and stores no users. `src/auth/` configures FastMCP's `JWTVerifier` with `jwks_uri = <MCP_GATE_URL>/.well-known/jwks.json`, the expected issuer and audience, and optional `required_scopes`; RS256 bearer tokens issued by [MCP Gate](https://github.com/xianhong1208/MCP_Gate) are verified offline against that JWKS. The server publishes `/.well-known/oauth-protected-resource/mcp` so OAuth-aware MCP clients can discover the authorisation server.
 
 Offline verification alone cannot see revocations, so `auth.revocation` (off by default) adds MCP Gate's revocation feed: `src/auth/revocation.py` runs a poller for the app's lifetime (started and stopped in `create_app`'s lifespan) that mirrors `POST <issuer>/oauth/revoked` into an in-memory `jti -> exp` map — a full fetch first and hourly, incremental `since` polls in between, jitter and exponential backoff on errors — and `src/auth/fastmcp_verifier.py` (a `JWTVerifier` subclass) rejects listed `jti`s with the usual 401 `invalid_token`. `fail_mode: open` keeps accepting tokens while the feed is unreachable; `closed` rejects all of them once the list is stale. The feed needs a confidential client bound to Morphyard in MCP Gate ([configuration.md → *Token revocation*](configuration.md#token-revocation)); its state is reported by `GET /health`.
+
+Without authentication (or with `web.sign_in: off`, for `/api/web` only) there is no token to check, so `src/middleware/host_guard.py` checks the `Host` header instead. It refuses names that someone else could own, which stops a website from reaching the server through a visitor's browser by DNS rebinding. Ordinary cross-site calls already fail because the server grants no CORS preflight.
 
 ## Testing
 

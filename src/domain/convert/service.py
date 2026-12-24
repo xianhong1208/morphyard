@@ -184,6 +184,12 @@ def _unrecognized(file_name: str | None, mime_type: str | None) -> UnsupportedFo
     )
 
 
+def format_of(raw: bytes, file_name: str | None, mime_type: str | None = None) -> str | None:
+    """The format of a file kept on the server, or None when it is not one known here."""
+    return (detect_format(file_name=file_name, mime_type=mime_type, data=raw)
+            or _sniff_plain_text(raw))
+
+
 def resolve_stored_input(raw: bytes, file_name: str | None,
                          mime_type: str | None = None) -> SourceFile:
     """Detect the format of a file kept on the server (passed by `file_id`).
@@ -192,9 +198,7 @@ def resolve_stored_input(raw: bytes, file_name: str | None,
     plain-text sniffing applies to any UTF-8 file whose name does not say what it is.
     """
     size_mb = _check_input_size(raw)
-    fmt = detect_format(file_name=file_name, mime_type=mime_type, data=raw)
-    if not fmt:
-        fmt = _sniff_plain_text(raw)
+    fmt = format_of(raw, file_name, mime_type)
     if not fmt:
         raise _unrecognized(file_name, mime_type)
     logger.info(f"Stored file resolved: file_name={file_name!r} → format={fmt}, {size_mb:.2f} MB")

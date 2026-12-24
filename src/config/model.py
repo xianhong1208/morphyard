@@ -194,6 +194,14 @@ class FetchConfig(BaseModel):
         return v
 
 
+class WebConfig(BaseModel):
+    """The web app (`web:`): its API under /api/web."""
+    enabled: bool = True
+    # auto: people sign in with MCP Gate when auth.enabled is true. off: nobody signs in to the web
+    # app, even while /mcp asks for tokens.
+    sign_in: Literal["auto", "off"] = "auto"
+
+
 class AppConfig(BaseModel):
     """Application metadata."""
     name: str = "MyMCP"
@@ -261,6 +269,7 @@ class ConfigModel(BaseModel):
     convert: ConvertConfig = ConvertConfig()
     files: FilesConfig = Field(default_factory=FilesConfig)
     jobs: JobsConfig = Field(default_factory=JobsConfig)
+    web: WebConfig = Field(default_factory=WebConfig)
     fetch: FetchConfig = Field(default_factory=FetchConfig)
     modules: ModulesConfig
 
@@ -273,6 +282,7 @@ __all__ = [
     "FetchConfig",
     "FilesConfig",
     "JobsConfig",
+    "WebConfig",
     "LoggingConfig",
     "McpPromptsConfig",
     "McpResourcesConfig",

@@ -395,6 +395,24 @@ def resolve_formats(src_raw: str | None, dst_raw: str | None) -> tuple[str, str]
     return src, dst
 
 
+def conversion_targets() -> dict[str, list[str]]:
+    """{source format: [every format convert_document can turn it into, ...]} on this machine:
+    direct routes and paths of up to MAX_HOPS, lossy ones included (convert_document's default).
+
+    One breadth-first walk per source, so it stays fast enough for a page load; planning every
+    pair with plan_conversion() takes seconds.
+    """
+    graph = {src: list(routes) for src, routes in _usable_route_graph().items()}
+    targets: dict[str, list[str]] = {}
+    for src in sorted(graph):
+        reached, frontier = {src}, [src]
+        for _ in range(MAX_HOPS):
+            frontier = [dst for node in frontier for dst in graph.get(node, ())
+                        if dst not in reached and not reached.add(dst)]
+        targets[src] = sorted(reached - {src})
+    return targets
+
+
 def capability_matrix() -> dict[str, list[str]]:
     """Return {source format: [reachable target formats, ...]} for usable engines only
 

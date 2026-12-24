@@ -7,9 +7,9 @@
 | 變數 | 預設值 | 說明 |
 |---|---|---|
 | `SERVER_HOST` / `SERVER_PORT` | `0.0.0.0` / `5055` | 綁定位址。 |
-| `MCP_GATE_URL` | `http://localhost:4568` | 簽發 token 的 MCP Gate（`auth.issuer`）。 |
+| `MCP_GATE_URL` | `http://localhost:4568` | 簽發 token 的 MCP Gate（`auth.issuer`）。`AUTH_ENABLED=false` 時不會用到。 |
 | `MORPHYARD_BASE_URL` | `http://127.0.0.1:5055` | 本伺服器對外的位址。token 的 audience 為 `<MORPHYARD_BASE_URL>/mcp`，必須等於在 MCP Gate 註冊的服務；也會出現在 protected-resource metadata 中。 |
-| `AUTH_ENABLED` | `true` | 只有本機實驗時才設為 `false`。 |
+| `AUTH_ENABLED` | `true` | `true`：使用者與 client 用 MCP Gate 登入。`false`：Morphyard 獨立使用，不需登入。見[誰可以使用](#誰可以使用)。 |
 | `MAX_INPUT_MB` | `50` | 單檔上限；同時提高 MCP 傳輸層的 body 上限（×1.5）。 |
 | `ENGINE_TIMEOUT` | 各引擎預設 | 每次引擎呼叫的秒數上限，套用到所有引擎。未設定時各引擎維持自己的上限：LibreOffice 180、Pandoc 120、OCR 300。 |
 | `MORPHYARD_MAX_CONCURRENT_CONVERSIONS` | CPU 數，最多 8 | 同時執行的轉換數，所有引擎合計。見[同時轉換](#同時轉換)。 |
@@ -28,9 +28,24 @@
 | `MORPHYARD_URL_ALLOW` / `MORPHYARD_URL_DENY` | 空白 | 以逗號分隔的網段（CIDR）與完整主機名稱：允許下載的區網主機，以及一律拒絕的主機（拒絕優先）。 |
 | `MORPHYARD_URL_TIMEOUT_SEC` | `60` | 一次下載（含轉址）的總秒數，最多 600。 |
 | `MORPHYARD_TOOL_POLICY_ENABLED` | `false` | MCP Gate 的 tool 核准、存取規則、配額與呼叫回報。見 [Tool 核准、存取規則與配額](#tool-核准存取規則與配額)。 |
+| `MORPHYARD_WEB_ENABLED` | `true` | 網頁應用程式：頁面和它的 API（`/api/web`）。見[網頁應用程式](#網頁應用程式)。 |
+| `MORPHYARD_WEB_SIGN_IN` | `auto` | `auto`：`AUTH_ENABLED=true` 時，使用網頁要先用 MCP Gate 登入。`off`：使用網頁不需登入。 |
 | `LOG_LEVEL` | `INFO` | 終端機輸出的等級；`logs/` 裡的檔案一律包含 DEBUG，用量由 `config/config.yaml` 的 `logging.max_size`（10 MB）與 `logging.backup_count`（3）限制，更舊的檔案會自動刪除。兩者都不會寫入檔案內容、密碼、文件文字或簽章連結，工具參數只記名稱、格式、數字與長度。 |
 
 YAML 中的 `auth.required_scopes` 可要求每個 token 都必須帶有某個 scope（例如 `mcp:tools:invoke`）；`auth.audience` 則可在註冊的 resource URI 不是 `<base_url>/mcp` 的少數情況下覆寫推導值。
+
+## 誰可以使用
+
+| 設定 | 網頁 | `/mcp` | 需要 MCP Gate |
+|---|---|---|---|
+| `AUTH_ENABLED=false` | 連得到伺服器的人 | 連得到伺服器的人 | 否 |
+| `AUTH_ENABLED=true` 加上 `MORPHYARD_WEB_SIGN_IN=off` | 連得到伺服器的人 | 需要 token | 是 |
+| `AUTH_ENABLED=true`（預設） | 登入後 | 需要 token | 是 |
+
+**不需登入時，網路是唯一的保護。** 請只把 port 開放給自己的電腦（Docker 用 `-p 127.0.0.1:5055:5055`，不用 Docker 時設 `SERVER_HOST=127.0.0.1`），或只在信任的網路上開放。
+
+- **檔案：** 在網頁上，每個瀏覽器只看得到自己的檔案和工作。沒有 token 而使用 `/mcp` 時，所有人都算同一個使用者，共用工作、暫存檔案和每人的上限。
+- **名稱：** 不需登入的部分，只接受以 IP 位址、本機名稱（`localhost`、不含點的名稱，或結尾是 `.local`、`.internal`、`.home.arpa` 的名稱），以及 `MORPHYARD_BASE_URL` 和 `MORPHYARD_PUBLIC_URL` 裡的名稱連線，其他名稱會得到 `421 host_not_allowed`。這可以避免別的網站把自己的網域指向你的伺服器，再透過你的瀏覽器使用它。`/health` 接受任何名稱。如果你用 `morphyard.example.com` 這類名稱開啟 Morphyard，請把 `MORPHYARD_BASE_URL` 設成它。
 
 ## 同時轉換
 
@@ -279,6 +294,36 @@ Morphyard 以離線方式驗證 MCP Gate 的 token，因此預設情況下，在
 3. **確認。** MCP Gate 的 Morphyard 頁面會顯示 *Tool approvals: enforced* 與**存取規則已執行**，你呼叫一次 tool 後約 10 秒內會出現在「工具呼叫」頁；`curl -s localhost:5055/health` 會看到 `tool_policy.state: feed`。
 
 要更新 hooks 檔的副本：把 MCP Gate 的 `examples/mcp_gate_hooks.py` 複製到 `src/auth/mcp_gate_hooks.py`，把它的 `tests/fixtures/tool_hash_vectors.json` 與 `tool_policy_vectors.json` 複製到 `tests/fixtures/mcp_gate/`，更新 `src/auth/tool_policy.py` 的 `HOOKS_SOURCE`，然後跑測試：測試會確認副本能算出每一筆標準向量。
+
+## 網頁應用程式
+
+用瀏覽器開啟 Morphyard 的網址：拖入檔案、選工具，再下載結果，或直接交給下一個工具處理。每個工具有自己的網址，例如 `/tools/convert`。頁面有英文與繁體中文，第一次開啟時依瀏覽器的語言顯示。每個處理檔案的 MCP 工具都有頁面，共 18 個。在檔案刪除或重新載入頁面之前，都可以回到先前任一步的結果。
+
+網頁應用程式預設開啟，設定 `MORPHYARD_WEB_ENABLED=false` 會關閉頁面和它的 API（`/api/web`）。顯示版本與 AI client 說明的服務介紹頁在 `/about`；關閉網頁應用程式時，`/` 也是這一頁。
+
+- **開啟認證時**，使用者用 MCP Gate 登入（見下方）。同一個人在網頁和 `/mcp` 看到的檔案和工作是同一份。
+- **關閉認證時**，連得到伺服器的人都能使用，和 `/mcp` 一樣。每個瀏覽器會得到一個隨機 id，存在 HttpOnly cookie 裡，只看得到自己的檔案和工作。
+- **開啟 tool policy 時**，從網頁執行工具和用 MCP 呼叫同一個工具一樣，要通過核准、存取規則、scope 和配額檢查，也會回報給 MCP Gate。上傳和下載檔案不算呼叫工具，不計入配額，也不回報。
+- 檔案大小、暫存空間和工作數量沿用上面的限制。網頁只接受上傳的檔案，不接受網址。
+
+### 登入
+
+登入方式有兩種，網頁會依照你開啟的網址，只提供能用的方式。
+
+| 方式 | 什麼時候提供 |
+|---|---|
+| MCP Gate 的登入頁 | 對外網址（`MORPHYARD_PUBLIC_URL`，留空則用 `MORPHYARD_BASE_URL`）是 `https`，或是 `localhost` 而且在同一台電腦上開啟。MCP Gate 不會把人送回其他網址。 |
+| 貼上 token | 一律提供。請使用在 MCP Gate 為這台伺服器簽發的個人存取 token。 |
+
+- **MCP Gate 不需要另外設定。** 第一次登入時，Morphyard 會自動在 MCP Gate 註冊為「Morphyard web app」，並把 client 資料存在 `<資料夾>/web_client.json`（權限 600）。如果 MCP Gate 設定了 `OAUTH_DCR_AUTO_APPROVE=false`，管理員要在主控台核准這個 client 一次。
+- **前面有 https 反向代理時**，把 `MORPHYARD_PUBLIC_URL` 設為使用者開啟的網址。
+- **一次登入最長 12 小時**，貼上的 token 則到它過期為止。Morphyard 重新啟動後，所有人都要重新登入。瀏覽器只會拿到 HttpOnly cookie 裡的 session id，不會拿到 token。
+- **登出**時，也會在 MCP Gate 撤銷這次登入。貼上的 token 不會被撤銷。
+- **在 MCP Gate 撤銷某人的 token** 時，如果開啟了[撤銷清單](#token-撤銷)，對方的登入會跟著失效。沒開啟的話，會在 access token 到期、需要續期時失效（MCP Gate 預設 15 分鐘）。
+
+設定 `MORPHYARD_WEB_SIGN_IN=off` 後，連得到伺服器的人都能使用網頁，`/mcp` 則照樣要求 token。只適合用在你信任的網路，可以用哪些名稱連線見[誰可以使用](#誰可以使用)。Morphyard 每次啟動都會記錄一則警告。MCP Gate 針對個人設定的規則和配額，對沒登入的人不適用，他們執行工具也不會回報。未核准的工具和需要 scope 的工具，他們仍然不能使用。
+
+這個 API 在任何版本都可能改變，程式請使用 MCP 工具。
 
 ## 改名的變數
 

@@ -49,3 +49,6 @@ logs/
 
 # Claude Code local config
 .claude/
+
+# Web app packages (its build, static/web, is committed)
+frontend/node_modules/

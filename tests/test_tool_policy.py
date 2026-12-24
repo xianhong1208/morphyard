@@ -227,7 +227,8 @@ class FakeGate:
         return body
 
 
-def _build_app(monkeypatch, rsa_key, gate, data_dir, *, enabled=True, fail_mode="closed"):
+def _build_app(monkeypatch, rsa_key, gate, data_dir, *, enabled=True, fail_mode="closed", public_url=None,
+               **sections):
     import app as app_module
     from fastmcp.server.auth import RemoteAuthProvider
     from src.auth.fastmcp_verifier import RevocationAwareJWTVerifier
@@ -253,7 +254,8 @@ def _build_app(monkeypatch, rsa_key, gate, data_dir, *, enabled=True, fail_mode=
         logging=LoggingConfig(level="WARNING"),
         app=AppConfig(name="Morphyard", version="1", title="Morphyard", description=""),
         modules=ModulesConfig(enabled=["morphyard"]),
-        files=FilesConfig(data_dir=str(data_dir)),
+        files=FilesConfig(data_dir=str(data_dir), public_url=public_url),
+        **sections,
     )
     return app_module.create_app(config, transport="http")
 
@@ -333,6 +335,19 @@ def test_on_lists_only_approved_tools_and_reports_the_rest(monkeypatch, rsa_key,
     assert health["state"] == "feed" and health["approved_count"] == len(SNAPSHOT_NAMES) - 1
     cache = tmp_path / tpm.CACHE_FILE_NAME
     assert stat.S_IMODE(cache.stat().st_mode) == 0o600
+
+
+def test_the_hash_of_the_listed_tool_is_the_one_enforced(monkeypatch, rsa_key, tmp_path):
+    """TC-TPOL-026: MCP Gate approves what tools/list shows it. The hash of every tool as sent must be the one
+    this server checks, or an approved tool stays hidden (tools that take `files` once did)."""
+    gate = FakeGate()
+    app = _build_app(monkeypatch, rsa_key, gate, tmp_path)
+    enforced = _hashes()
+    gate.approved = set(enforced.values())
+    with TestClient(app, base_url=BASE_URL) as c:
+        listed = _rpc(c, _token(rsa_key), "tools/list").json()["result"]["tools"]
+    assert {t["name"]: hooks.tool_hash(t) for t in listed} == enforced
+    assert len(listed) == len(SNAPSHOT_NAMES)
 
 
 def test_on_a_deny_rule_hides_the_tool_from_that_token_only_within_one_poll(monkeypatch, rsa_key, tmp_path):

@@ -20,9 +20,10 @@ from src.auth import (
     revocation_lifespan,
 )
 from src.api.router.files import install_access_log_redaction
+from src.api.web.sign_in import init_sign_in
 from src.config.config_manager import Config
 from src.domain.fetch import init_fetch
-from src.domain.files import files_lifespan, init_files
+from src.domain.files import files_lifespan, init_files, resolve_public_url
 from src.domain.jobs import jobs_lifespan, init_jobs
 from src.log import get_api_logger
 from src.middleware.request_id import RequestIdMiddleware
@@ -168,6 +169,9 @@ def create_app(config: BaseModel, transport: str):
     # --- URL inputs: allow/deny lists and the fetch time limit ---
     init_fetch(config)
 
+    # --- Web app sign-in with MCP Gate (None: off) ---
+    web_sign_in = init_sign_in(config, auth) if config.web.enabled else None
+
     @asynccontextmanager
     async def lifespan(app):
         await _sweep_stale_libreoffice_profiles()
@@ -177,6 +181,8 @@ def create_app(config: BaseModel, transport: str):
                 async with revocation_lifespan(), files_lifespan(), jobs_lifespan():
                     yield
             finally:
+                if web_sign_in is not None:
+                    await web_sign_in.aclose()
                 if tool_policy is not None:
                     await tool_policy.close()
 
@@ -190,6 +196,7 @@ def create_app(config: BaseModel, transport: str):
     fastapi_app.state.config = config
     fastapi_app.state.instructions = instructions
     fastapi_app.state.auth_settings = resolve_auth_settings(config)
+    fastapi_app.state.web_sign_in = web_sign_in  # None: the web app needs no sign-in
 
     # --- Load modules ---
     modules_conf = getattr(config, 'modules', None)
@@ -247,6 +254,17 @@ def create_app(config: BaseModel, transport: str):
     from src.api.router.uploads import router as uploads_router
     fastapi_app.include_router(uploads_router)
 
+    # --- The web app's API ---
+    if config.web.enabled:
+        from src.api.router.web import router as web_router
+        from src.api.router.web_session import router as web_session_router
+        fastapi_app.include_router(web_session_router)
+        fastapi_app.include_router(web_router)
+
+        # --- The web app's pages: / and /tools/<tool> (before the index router, which also has /) ---
+        from src.api.router.web_pages import install_web_pages
+        install_web_pages(fastapi_app)
+
     # --- OAuth discovery for clients that probe the root / legacy well-known paths ---
     if fastapi_app.state.auth_settings is not None:
         from src.api.router.oauth_discovery import router as discovery_router
@@ -274,5 +292,10 @@ def create_app(config: BaseModel, transport: str):
 
     # --- Middleware stack (outermost runs first) ---
     from src.api.router.oauth_discovery import WellKnownCORSMiddleware
-    log_wrapped = RequestLogMiddleware(app=WellKnownCORSMiddleware(fastapi_app))
+    from src.middleware.host_guard import HostGuardMiddleware
+    guarded = WellKnownCORSMiddleware(fastapi_app)
+    open_part = "/" if fastapi_app.state.auth_settings is None else "/api/web" if web_sign_in is None else None
+    if open_part:
+        guarded = HostGuardMiddleware(guarded, [config.auth.base_url or "", resolve_public_url(config)], open_part)
+    log_wrapped = RequestLogMiddleware(app=guarded)
     return RequestIdMiddleware(app=log_wrapped)
