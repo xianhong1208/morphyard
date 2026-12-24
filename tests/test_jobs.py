@@ -17,6 +17,7 @@ import time
 import pytest
 from fastmcp import Client, FastMCP
 from mcp_types import ResourceLink
+from processes import alive
 from pypdf import PdfReader, PdfWriter
 
 from src.domain import jobs as jobs_mod
@@ -380,14 +381,6 @@ async def test_a_full_queue_refuses_a_job_at_once(tmp_path):
 
 # ---------------------------------------------------------------------- cancel
 
-def _alive(pid: int) -> bool:
-    try:
-        with open(f"/proc/{pid}/stat") as f:
-            return f.read().split(") ")[1].split()[0] != "Z"
-    except OSError:  # FileNotFoundError, or ESRCH while the process is being reaped
-        return False
-
-
 class SleepEngine(CliEngine):
     name = "sleeper"
     binary = "sh"
@@ -426,15 +419,15 @@ async def test_cancel_kills_the_engine_and_the_queue_advances(tmp_path):
             break
         await asyncio.sleep(0.05)
     shell, child = (int(p) for p in pids.read_text().split())
-    assert _alive(shell) and _alive(child)
+    assert alive(shell) and alive(child)
     assert queued.state == QUEUED
     await reg.cancel(running)
     assert running.state == CANCELLED
     for _ in range(40):
-        if not _alive(child):
+        if not alive(child):
             break
         await asyncio.sleep(0.05)
-    assert not _alive(shell) and not _alive(child)
+    assert not alive(shell) and not alive(child)
     await asyncio.wait([queued.task], timeout=5)
     assert queued.state == COMPLETED and queued.kept == "next"
     assert lim.active == 0 and lim.queued == 0
