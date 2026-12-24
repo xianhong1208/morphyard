@@ -54,7 +54,7 @@ And `extract_text` on the same file returns Markdown for the model to read:
 
 ## What's new
 
-**1.5.1** (2026-12-24): the server in the Docker image runs as a normal user instead of root; existing volumes keep working, but **read [Docker user](docs/configuration.md#docker-user) first if you mount your own files or use `--cap-drop ALL`**. Old log files are deleted automatically (the newest 3 per module are kept, `logging.backup_count`), and a failed start says why. With the MCP Gate tool policy on (off by default) and MCP Gate 1.7, its quotas apply, also to `pipeline` steps, and tool calls are reported to it without their arguments. If you update from before 1.5.0, delete the old files in `logs/`: they can hold documents and passwords. See [CHANGELOG](CHANGELOG.md); what comes next is in the [roadmap](ROADMAP.md).
+**1.6.0** (2026-12-24): a web app. Open the server's address, drop files, choose one of 18 tools and go on with the result in the next one, in English or Traditional Chinese. People sign in through MCP Gate or with a token; Morphyard also runs on its own, without MCP Gate, from [one Docker command](#quick-start). **Before you update:** the service page moved from `/` to `/about`, and if you run without authentication and open Morphyard at a domain name, set `MORPHYARD_BASE_URL` to that address: other names are now refused, which closes a hole that let a website reach such a server through your browser. If you update from before 1.5.1, read [Docker user](docs/configuration.md#docker-user) too. See [CHANGELOG](CHANGELOG.md); what comes next is in the [roadmap](ROADMAP.md).
 
 ## Key features
 
