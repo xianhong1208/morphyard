@@ -114,8 +114,10 @@ def test_tools_lists_every_file_tool_with_its_options_and_limits(browser):
     assert r.headers["cache-control"] == "no-store"
 
 
-def test_conversions_are_what_convert_document_can_plan():
-    """TC-WEB-002: the listed targets are exactly the pairs the planner accepts, multi-hop included."""
+def test_conversions_are_what_convert_document_can_plan(monkeypatch):
+    """TC-WEB-002: the listed targets are exactly the pairs the planner accepts, multi-hop included
+    (over the whole route table, whichever engines this machine has)."""
+    monkeypatch.setattr(registry, "_is_usable", lambda route: True)
     listed = registry.conversion_targets()
     assert "docx" in listed["md"] and "pdf" in listed["md"]
     for src in ("md", "pdf", "png", "xlsx"):
