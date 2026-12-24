@@ -41,6 +41,7 @@ Repeated calls only slow the response down; the outcome will not change.
 | "Only pages 3 to 5", "reorder the pages" | `pdf_extract_pages` |
 | "One file per page", "split it up" | `pdf_split` |
 | "These pages are sideways", "rotate them" | `pdf_rotate` |
+| "Make this scan searchable", "I cannot select the text in this PDF" | `pdf_ocr` |
 | "Add a password", "protect this file" | `pdf_protect` |
 | Several operations in a row ("merge, compress, then stamp DRAFT"), or one operation on many files | `pipeline` |
 

@@ -47,6 +47,7 @@ EXPECTED_ARITY = {
     "pdf_page_numbers": Arity.ONE_TO_ONE,
     "pdf_to_images": Arity.ONE_TO_ONE,
     "images_to_pdf": Arity.MANY_TO_ONE,
+    "pdf_ocr": Arity.ONE_TO_ONE,
 }
 
 
@@ -91,7 +92,7 @@ def test_every_tool_has_exactly_one_operation():
     and nothing else."""
     tools = asyncio.run(_tools())
     assert {op.name for op in list_operations()} == set(tools)
-    assert len(list_operations()) == 19
+    assert len(list_operations()) == 20
     for name in tools:
         assert get_operation(name).name == name
     with pytest.raises(KeyError, match="unknown operation 'pdf_teleport'"):

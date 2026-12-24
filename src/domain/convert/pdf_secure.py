@@ -89,7 +89,7 @@ def _open(data: bytes, password: str = ""):
         raise PdfSecureError(f"This file is not a readable PDF: {str(e)[:300]}", "PDF_UNREADABLE")
 
 
-def _open_unencrypted(data: bytes):
+def open_unencrypted(data: bytes):
     pdf = _open(data)
     if pdf.is_encrypted:
         pdf.close()
@@ -254,7 +254,7 @@ def _recompress_image(pikepdf, image, display, max_dpi: int, quality: int):
 def _compress_sync(data: bytes, level: str, max_dpi: int | None,
                    jpeg_quality: int | None) -> CompressResult:
     pikepdf = _pikepdf()
-    pdf = _open_unencrypted(data)
+    pdf = open_unencrypted(data)
     result = CompressResult(data=data, original_bytes=len(data), output_bytes=len(data),
                             returned_original=True, level=level)
     try:
@@ -385,7 +385,7 @@ async def protect_pdf(data: bytes, open_password: str = "", owner_password: str 
 
     def _run() -> bytes:
         pikepdf = _pikepdf()
-        pdf = _open_unencrypted(data)
+        pdf = open_unencrypted(data)
         try:
             enc = pikepdf.Encryption(
                 user=open_password or "",
@@ -603,7 +603,7 @@ class StripResult:
 def _strip_sync(data: bytes, remove_annotation_authors: bool, remove_javascript: bool,
                 remove_attachments: bool) -> StripResult:
     pikepdf = _pikepdf()
-    pdf = _open_unencrypted(data)
+    pdf = open_unencrypted(data)
     removed = {"info_entries": 0, "xmp_streams": 0, "piece_info": 0, "annotation_authors": 0,
                "javascript": 0, "embedded_files": 0, "attachment_annotations": 0}
     try:

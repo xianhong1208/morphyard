@@ -59,8 +59,9 @@ LINK  https://morphyard.example/files/f_o2UZNq6ujcit_LQkGJ6Rcg/report.pdf?exp=�
 ## 主要特色
 
 - **給人使用的網頁。** 用瀏覽器開啟伺服器的網址：拖入檔案、選工具，再下載結果，或直接交給下一個工具處理。有英文與繁體中文。搭配 MCP Gate 時，使用者要先登入，核准與配額和 MCP 呼叫相同。轉檔、文字辨識、合併、拆分、重排、浮水印、頁碼、加密等，每個檔案工具都有自己的頁面。見[網頁應用程式](docs/configuration.zh-TW.md#網頁應用程式)。
-- **所有工具，一套契約。** `convert_document`、`extract_text`、`inspect_document`、`list_supported_conversions`、`pdf_extract_pages`、`pdf_split`、`pdf_rotate`、`pdf_protect`、`pdf_unlock`、`pdf_compress`、`pdf_metadata`、`pdf_strip_metadata`，以及頁面工具 `pdf_merge`、`pdf_delete_pages`、`pdf_reorder_pages`、`pdf_watermark`、`pdf_page_numbers`、`pdf_to_images`、`images_to_pdf`，另有處理較久轉換的 `job_status`、`job_cancel` 與 `job_list`，先把檔案放上伺服器的 `store_file` / `create_upload`，以及依序執行多個工具的 `pipeline`。每個單檔工具都接收同一組 `file_content` / `file_name` / `mime_type` 參數，因此會把上傳檔案以 base64 注入的 host 對它們都適用，也可以改給先前結果的 `file_id`，或是下載檔案用的 `url`；`pdf_merge` 與 `images_to_pdf` 則接收 `files`：一個 `{file_content, file_name}`、`{file_id}` 或 `{url}` 的清單。
+- **所有工具，一套契約。** `convert_document`、`extract_text`、`inspect_document`、`list_supported_conversions`、`pdf_extract_pages`、`pdf_split`、`pdf_rotate`、`pdf_protect`、`pdf_unlock`、`pdf_compress`、`pdf_metadata`、`pdf_strip_metadata`，以及頁面工具 `pdf_merge`、`pdf_delete_pages`、`pdf_reorder_pages`、`pdf_watermark`、`pdf_page_numbers`、`pdf_to_images`、`images_to_pdf`、`pdf_ocr`，另有處理較久轉換的 `job_status`、`job_cancel` 與 `job_list`，先把檔案放上伺服器的 `store_file` / `create_upload`，以及依序執行多個工具的 `pipeline`。每個單檔工具都接收同一組 `file_content` / `file_name` / `mime_type` 參數，因此會把上傳檔案以 base64 注入的 host 對它們都適用，也可以改給先前結果的 `file_id`，或是下載檔案用的 `url`；`pdf_merge` 與 `images_to_pdf` 則接收 `files`：一個 `{file_content, file_name}`、`{file_id}` 或 `{url}` 的清單。
 - **PDF 頁面工具。** 依序合併多個 PDF，每個檔案一個書籤；刪除頁面；重排頁序（每頁都必須列出一次，不會不小心遺失頁面）；加上文字或圖片浮水印（置中、對角線或平鋪，可設透明度、顏色與角度）；加上頁碼（`{page} / {total}`）、頁首與頁尾。浮水印與頁碼依讀者看到的方向擺正，頁面大小不一或有旋轉的頁面也一樣；中文以內嵌字型繪製。
+- **可搜尋的 PDF。** `pdf_ocr` 在掃描頁加上看不見的文字層，之後就能搜尋與複製：支援繁體中文、簡體中文與英文，每次最多 100 頁掃描頁。頁面看起來和原本一樣，回覆會列出沒有找到文字的頁面。
 - **PDF 壓縮、密碼與中繼資料。** `pdf_compress` 縮小 PDF（無損重整，或在 `balanced` / `small` 等級把圖片降解析度並重新編碼），並回報前後大小；`pdf_protect` 以 AES-256 設定開啟密碼，以及／或由擁有者密碼保護的權限（列印、複製、修改、註解、填寫表單）；`pdf_unlock` 憑密碼移除它們；`pdf_metadata` 回報 Info、XMP、加密、腳本與附件；`pdf_strip_metadata` 移除它們。
 - **六個引擎，依 fidelity 挑選。** LibreOffice 負責版面保真的 Office ↔ PDF，Pandoc 負責保留結構的文字格式，[firecrawl-anydoc](https://pypi.org/project/firecrawl-anydoc/) 負責快速的文件 → Markdown 抽取，Tesseract 負責 OCR，Pillow 負責圖片，另有一個輕量文字引擎處理 JSON / XML / TSV。缺少的引擎會在啟動時停用對應路徑，而不是在請求時才失敗。
 - **多跳規劃，並說明代價。** 沒有引擎能直接把 A 轉成 B 時，registry 會搜尋最多三跳的路徑並依 fidelity 排序。有損的跳預設允許，但會在結果中標記，讓模型轉告使用者；傳 `allow_quality_loss=false` 則拒絕任何會失去版面的路徑。
@@ -196,7 +197,8 @@ uv run python main.py
 Morphyard 本身的程式碼是 MIT,且不使用任何 AGPL 函式庫(不用 PyMuPDF、不用 Ghostscript)。轉檔引擎都以
 獨立程式的方式執行;Docker 映像原封不動地附帶它們,各依其授權:LibreOffice(MPL-2.0)、
 Pandoc(GPL-2.0-or-later)、Poppler 工具(GPL)、Tesseract(Apache-2.0)與 Noto CJK 字型
-(SIL OFL 1.1)。這些授權規範的是工具本身,不是你用它們轉出來的檔案。PDF 頁面工具以 reportlab(BSD)
+(SIL OFL 1.1)。用來製作可搜尋 PDF 的 OCRmyPDF(MPL-2.0)也以獨立程式執行;它是 Python 套件,附帶 fpdf2 與
+img2pdf(LGPL-3.0)以及 pypdfium2(Apache-2.0 / BSD-3-Clause)。這些授權規範的是工具本身,不是你用它們轉出來的檔案。PDF 頁面工具以 reportlab(BSD)
 繪製文字,並內嵌 DejaVu Sans(Bitstream Vera 授權)與 Droid Sans Fallback(Apache-2.0)的子集,
 兩者都允許內嵌。用於 PDF 壓縮、加密與中繼資料的 Python 函式庫 pikepdf(MPL-2.0)
 內含 qpdf(Apache-2.0)。
