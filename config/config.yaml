@@ -14,7 +14,7 @@ server:
 # Bearer tokens are verified against MCP Gate's JWKS (RS256, offline after the first fetch).
 # `base_url` is the address this server is reached at; the token audience is derived from it
 # (`<base_url>/mcp`) and must equal what MCP Gate registered for this service.
-# Set AUTH_ENABLED=false only for local experiments.
+# AUTH_ENABLED=false runs Morphyard on its own, open to anyone who can reach it (docs/configuration.md -> "Who can use it").
 auth:
   enabled: ${AUTH_ENABLED:-true}
   issuer: "${MCP_GATE_URL:-http://localhost:4568}"

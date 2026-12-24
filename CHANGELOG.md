@@ -11,6 +11,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The web app's API, under `/api/web`: list the file tools with their options, upload a file, run a tool as a job, download the result. The web app is on by default and follows `AUTH_ENABLED`: with authentication on people sign in; with it off, anyone who can reach the server can use it and each browser sees only its own files. MCP Gate's approvals, access rules, scopes, quotas and call reports apply to web runs. **`MORPHYARD_WEB_ENABLED=false` turns it off.** See docs/configuration.md, "Web app".
 - Sign-in for the web app: on MCP Gate's own page when Morphyard's public address is `https` or `localhost`, or with a pasted token anywhere. Morphyard registers itself with MCP Gate, and no token reaches the browser. `MORPHYARD_WEB_SIGN_IN=off` opens the web app without sign-in while `/mcp` keeps asking for tokens.
 
+### Changed
+- The READMEs start with Morphyard on its own, one Docker command without MCP Gate. `AUTH_ENABLED=false` is a supported way to run it on your own computer or a trusted network. The default stays: authentication on.
+
+### Security
+- With `AUTH_ENABLED=false`, a website could point its own name at your server (DNS rebinding) and use `/mcp` through your browser. Without sign-in the server now answers only at an IP address, a local name, or the names in `MORPHYARD_BASE_URL` and `MORPHYARD_PUBLIC_URL`; others get `421 host_not_allowed`. **If you run without authentication and open Morphyard at a domain name, set `MORPHYARD_BASE_URL` to it.** Servers with authentication on were not affected.
+
 ## [1.5.1] — 2026-12-24
 
 Docker: read "Check before updating" below first. At the first start, old log files beyond the newest few are deleted.

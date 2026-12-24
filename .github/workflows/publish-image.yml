@@ -17,6 +17,7 @@ on:
       - Dockerfile
       - .dockerignore
       - scripts/docker_smoke.sh
+      - scripts/web_smoke.sh
       - scripts/docker_entrypoint.sh
       - .github/workflows/publish-image.yml
   workflow_dispatch:

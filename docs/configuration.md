@@ -7,9 +7,9 @@ Everything is in [`config/config.yaml`](../config/config.yaml) and reads environ
 | Variable | Default | Description |
 |---|---|---|
 | `SERVER_HOST` / `SERVER_PORT` | `0.0.0.0` / `5055` | Bind address. |
-| `MCP_GATE_URL` | `http://localhost:4568` | The MCP Gate that issues tokens (`auth.issuer`). |
+| `MCP_GATE_URL` | `http://localhost:4568` | The MCP Gate that issues tokens (`auth.issuer`). Not used with `AUTH_ENABLED=false`. |
 | `MORPHYARD_BASE_URL` | `http://127.0.0.1:5055` | The address this server is reached at. The token audience is `<MORPHYARD_BASE_URL>/mcp` and must equal the service registered in MCP Gate; it also appears in the protected-resource metadata. |
-| `AUTH_ENABLED` | `true` | Set to `false` only for local experiments. |
+| `AUTH_ENABLED` | `true` | `true`: people and clients sign in with MCP Gate. `false`: Morphyard runs on its own, without sign-in. See [Who can use it](#who-can-use-it). |
 | `MAX_INPUT_MB` | `50` | Per-file limit; also raises the MCP transport body limit (×1.5). |
 | `ENGINE_TIMEOUT` | engine default | Seconds per engine call, applied to every engine. Unset keeps each engine's own limit: LibreOffice 180, Pandoc 120, OCR 300. |
 | `MORPHYARD_MAX_CONCURRENT_CONVERSIONS` | CPUs, at most 8 | Conversions running at once, all engines together. See [Concurrent conversions](#concurrent-conversions). |
@@ -33,6 +33,19 @@ Everything is in [`config/config.yaml`](../config/config.yaml) and reads environ
 | `LOG_LEVEL` | `INFO` | Level of the console output. The files in `logs/` always include DEBUG; `logging.max_size` (10 MB) and `logging.backup_count` (3) in `config/config.yaml` limit them, and older files are deleted. Neither holds file contents, passwords, document text or signed links: tool arguments are logged as names, formats, numbers and lengths. |
 
 In the YAML, `auth.required_scopes` lets you demand a scope such as `mcp:tools:invoke` on every token, and `auth.audience` overrides the derived audience for the rare case where the registered resource URI is not `<base_url>/mcp`.
+
+## Who can use it
+
+| Settings | Web app | `/mcp` | Needs MCP Gate |
+|---|---|---|---|
+| `AUTH_ENABLED=false` | anyone who can reach the server | anyone who can reach the server | no |
+| `AUTH_ENABLED=true` and `MORPHYARD_WEB_SIGN_IN=off` | anyone who can reach the server | with a token | yes |
+| `AUTH_ENABLED=true` (the default) | after signing in | with a token | yes |
+
+**Without sign-in, the network is the only protection.** Bind the port to your own computer (`-p 127.0.0.1:5055:5055` in Docker, `SERVER_HOST=127.0.0.1` without it), or open it only on a network you trust.
+
+- **Files:** in the web app each browser sees only its own files and jobs. Over `/mcp` without a token everybody is the same person: they share jobs, stored files and the limits per person.
+- **Names:** where nobody signs in, Morphyard answers only at an IP address, at a local name (`localhost`, a name without a dot, or one ending in `.local`, `.internal` or `.home.arpa`) and at the names in `MORPHYARD_BASE_URL` and `MORPHYARD_PUBLIC_URL`. Any other name gets `421 host_not_allowed`. This keeps a website from pointing its own name at your server and using it through your browser. `/health` answers at any name. If you open Morphyard at a name such as `morphyard.example.com`, set `MORPHYARD_BASE_URL` to it.
 
 ## Concurrent conversions
 
@@ -308,7 +321,7 @@ There are two ways to sign in. The app offers the ones that work for the address
 - **Signing out** also revokes the sign-in in MCP Gate. A pasted token is not revoked.
 - **Revoking a person's token in MCP Gate** ends the session when the [revocation feed](#token-revocation) is on. Without the feed it ends at the next renewal, when the access token expires (15 minutes by default in MCP Gate).
 
-`MORPHYARD_WEB_SIGN_IN=off` opens the web app to anyone who can reach the server, while `/mcp` keeps asking for tokens. Use it only on a network you trust. Morphyard logs a warning at each start. MCP Gate's rules and quotas for a person do not apply to people who have not signed in, and their runs are not reported. Tools that are not approved, or that need a scope, stay closed to them.
+`MORPHYARD_WEB_SIGN_IN=off` opens the web app to anyone who can reach the server, while `/mcp` keeps asking for tokens. Use it only on a network you trust, and see [Who can use it](#who-can-use-it) for the names it answers at. Morphyard logs a warning at each start. MCP Gate's rules and quotas for a person do not apply to people who have not signed in, and their runs are not reported. Tools that are not approved, or that need a scope, stay closed to them.
 
 The API can change in any release. Programs should use the MCP tools.
 

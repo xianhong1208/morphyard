@@ -23,7 +23,7 @@ from src.api.router.files import install_access_log_redaction
 from src.api.web.sign_in import init_sign_in
 from src.config.config_manager import Config
 from src.domain.fetch import init_fetch
-from src.domain.files import files_lifespan, init_files
+from src.domain.files import files_lifespan, init_files, resolve_public_url
 from src.domain.jobs import jobs_lifespan, init_jobs
 from src.log import get_api_logger
 from src.middleware.request_id import RequestIdMiddleware
@@ -292,5 +292,10 @@ def create_app(config: BaseModel, transport: str):
 
     # --- Middleware stack (outermost runs first) ---
     from src.api.router.oauth_discovery import WellKnownCORSMiddleware
-    log_wrapped = RequestLogMiddleware(app=WellKnownCORSMiddleware(fastapi_app))
+    from src.middleware.host_guard import HostGuardMiddleware
+    guarded = WellKnownCORSMiddleware(fastapi_app)
+    open_part = "/" if fastapi_app.state.auth_settings is None else "/api/web" if web_sign_in is None else None
+    if open_part:
+        guarded = HostGuardMiddleware(guarded, [config.auth.base_url or "", resolve_public_url(config)], open_part)
+    log_wrapped = RequestLogMiddleware(app=guarded)
     return RequestIdMiddleware(app=log_wrapped)

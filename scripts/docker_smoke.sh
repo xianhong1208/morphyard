@@ -6,8 +6,12 @@
 # Starts the image without authentication on port 5056 (where scripts/mcp_smoke.py expects it), on a data volume left
 # by a server that ran as root (as images up to 1.5.0 did). Then checks that the server does not run as root and kept
 # that volume's signing key, that it installs nothing at start, that every conversion route works with the image's own
-# engines and fonts, and that a real MCP client can use the tools. Last, the image must also start with --user and no
-# capabilities. The containers and volumes are removed on exit, after the main container's log is printed.
+# engines and fonts, and that a real MCP client can use the tools. The image must also start with --user and no
+# capabilities. Last, the README's quick start command, as written there, must give a web app that converts a file.
+# The containers and volumes are removed on exit, after the main container's log is printed.
+#
+# The quick start uses port 5055 and the names "morphyard" and "morphyard-data": on a computer that already has them,
+# the check stops and changes nothing of theirs.
 set -euo pipefail
 
 IMAGE="${1:?usage: docker_smoke.sh <image>}"
@@ -15,10 +19,16 @@ NAME=morphyard-smoke
 ENVS=(-e AUTH_ENABLED=false -e SERVER_PORT=5056 -e MORPHYARD_REVOCATION_ENABLED=false
       -e MORPHYARD_BASE_URL=http://127.0.0.1:5056)
 
+quick=
 cleanup() {
   echo "--- server log"; docker logs "$NAME" 2>&1 | tail -200
   docker rm -f "$NAME" "$NAME-old" "$NAME-user" > /dev/null 2>&1 || true
   docker volume rm "$NAME-data" "$NAME-user-data" > /dev/null 2>&1 || true
+  if [ -n "$quick" ]; then
+    docker logs morphyard 2>&1 | tail -50
+    docker rm -f morphyard > /dev/null 2>&1 || true
+    docker volume rm morphyard-data > /dev/null 2>&1 || true
+  fi
 }
 trap cleanup EXIT
 
@@ -70,3 +80,12 @@ docker exec -u morphyard "$NAME" .venv/bin/python scripts/mcp_smoke.py
 docker run -d --name "$NAME-user" --user 10001:10001 --cap-drop ALL -v "$NAME-user-data:/app/data" "${ENVS[@]}" \
   "$IMAGE" > /dev/null
 healthy "$NAME-user"
+
+# The quick start: the first command of the README, with this image instead of the published one
+command="$(awk '/^## Quick start/ {on=1} on && /^```$/ {exit} on && run {print} on && /^```bash/ {run=1}' README.md)"
+[[ "$command" == "docker run "*" tonyhuang1101/morphyard:latest" ]] || fail "no quick start command in README.md"
+! docker container inspect morphyard > /dev/null 2>&1 || fail "there already is a container named morphyard"
+! docker volume inspect morphyard-data > /dev/null 2>&1 || fail "there already is a volume named morphyard-data"
+quick=yes
+bash -c "${command/tonyhuang1101\/morphyard:latest/$IMAGE}" > /dev/null
+bash scripts/web_smoke.sh http://127.0.0.1:5055
