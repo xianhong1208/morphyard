@@ -19,7 +19,7 @@ from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from pydantic import BaseModel, Field
 
-from src.auth import check_pipeline_steps
+from src.auth import check_pipeline_steps, count_pipeline_steps
 from src.domain.jobs import Job
 from src.domain.operations import InputSource, pipeline
 from src.fastmcp_tools.file_inputs import MAX_FILES_PER_CALL, FileInput, item_sources
@@ -146,12 +146,25 @@ def register_pipeline_tool(mcp: FastMCP) -> None:
         logger.info(f"[pipeline] {len(planned)} step(s) on {count} file(s): "
                     + " -> ".join(s.op.name for s in planned))
 
-        async def work(job: Job):
-            return await pipeline.run(planned, sources, output_name=output_name,
-                                      zip_outputs=zip_outputs, progress=job.set_progress,
-                                      notify=job.say)
+        # Counted last, when nothing but the run itself can fail.
+        calls = count_pipeline_steps(s.op.name for s in planned)
 
-        return await run_work_as_job(NAME, Reply.FILES, work, owner, None)
+        async def work(job: Job):
+            try:
+                return await pipeline.run(planned, sources, output_name=output_name,
+                                          zip_outputs=zip_outputs, progress=job.set_progress,
+                                          notify=job.say,
+                                          around_step=calls.step if calls is not None else None)
+            finally:
+                if calls is not None:
+                    calls.close()
+
+        try:
+            return await run_work_as_job(NAME, Reply.FILES, work, owner, None)
+        except BaseException:
+            if calls is not None:
+                calls.close()  # the job may never have started (too many jobs)
+            raise
 
     tool.__name__ = tool.__qualname__ = NAME
     tool.__doc__ = description

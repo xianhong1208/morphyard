@@ -6,6 +6,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- With `MORPHYARD_TOOL_POLICY_ENABLED=true` (still off by default) and MCP Gate 1.7, Morphyard enforces the quotas set in MCP Gate and reports every tool call to it: tool, token id, outcome, start time and duration, never arguments, file names or results. Each `pipeline` step counts and is reported as a call of its own tool, so a quota cannot be bypassed through `pipeline`; a pipeline without room for all its steps is refused before it starts. With an older MCP Gate nothing changes. `GET /health` shows `tool_policy.quota_count`. **If the tool policy is already on, these reports start with this update.**
+
 ### Fixed
 - Log files no longer pile up. `logging.max_size` and `logging.backup_count` had no effect: files were split at 5 MB and never deleted. Each module now keeps its current `info` and `error` file and `backup_count` (3) older ones of each, up to `max_size` (10 MB) per file; the rest are deleted at startup and whenever a file is full. **To keep older logs, raise `backup_count` or copy them before updating.**
 - A failed start says why. Once logging was set up, errors such as a data directory that cannot be created ended the server with exit code 1 and no message.

@@ -40,11 +40,11 @@ class RevocationConfig(BaseModel):
 
 
 class ToolPolicyConfig(BaseModel):
-    """MCP Gate tool approvals and access rules on this server (`auth.tool_policy`).
+    """MCP Gate tool approvals, access rules, quotas and call reports (`auth.tool_policy`).
 
     Off by default. When enabled, only tool definitions approved in the MCP Gate console are
-    listed and callable, MCP Gate's access rules apply to each token, and a call that only lacks
-    a scope gets HTTP 403 insufficient_scope (step-up). Uses the revocation feed's client
+    listed and callable, MCP Gate's access rules and quotas apply to each token, a call that only
+    lacks a scope gets HTTP 403 insufficient_scope (step-up), and calls are reported. Uses the revocation feed's client
     (`auth.revocation.client_id` / `client_secret`) to read `<issuer>/oauth/policy`.
     """
     enabled: bool = False
