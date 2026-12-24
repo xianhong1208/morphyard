@@ -6,6 +6,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- The API of the coming web app, under `/api/web`: list the file tools with their options, upload a file, run a tool as a job, download the result. There are no pages yet. It is on by default and follows `AUTH_ENABLED`: with authentication on it needs an MCP Gate token, like `/mcp`; with it off, anyone who can reach the server can use it and each browser sees only its own files. MCP Gate's approvals, access rules, scopes, quotas and call reports apply to web runs. **`MORPHYARD_WEB_ENABLED=false` turns it off.** See docs/configuration.md, "Web app".
+
 ## [1.5.1] — 2026-12-24
 
 Docker: read "Check before updating" below first. At the first start, old log files beyond the newest few are deleted.

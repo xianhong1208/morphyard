@@ -30,6 +30,7 @@ from src.domain.files.store import (
     StoredFile,
     StoreFullError,
     SweepResult,
+    new_file_id,
     owner_key,
     safe_mime,
     safe_name,
@@ -180,6 +181,6 @@ __all__ = [
     "DEFAULT_TTL_SEC", "MAX_TTL_SEC", "UPLOAD_TTL_SEC", "FilesRuntime", "PendingUpload", "Uploads",
     "UploadNotFound", "UploadUsed", "KeptFile", "LinkSigner", "LocalStore", "ResultStore",
     "SigningKeyError", "StoreFullError", "StoredFile", "SweepResult", "files_lifespan",
-    "files_status", "get_runtime", "get_signer", "get_store", "init_files", "keep_results", "NewFile", "owner_key",
+    "files_status", "get_runtime", "get_signer", "get_store", "init_files", "keep_results", "new_file_id", "NewFile", "owner_key",
     "resolve_public_url", "safe_mime", "safe_name", "set_runtime", "valid_file_id",
 ]
