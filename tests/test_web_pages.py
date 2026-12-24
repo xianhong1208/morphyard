@@ -95,9 +95,9 @@ def _codes_in_source() -> set[str]:
 
 
 # The web app takes no URLs and has no pipeline, uses no signed links, and MCP Gate's
-# "insufficient_scope" reaches it as tool_needs_scope.
+# "insufficient_scope" reaches it as tool_needs_scope. At a refused host name the page itself does not load.
 NOT_ON_THE_WEB = {"url_refused", "url_fetch_failed", "url_too_large", "pipeline_invalid",
-                  "pipeline_step_failed", "not_found", "insufficient_scope"}
+                  "pipeline_step_failed", "not_found", "insufficient_scope", "host_not_allowed"}
 # What a failed sign-in brings back in the address (src/api/router/web_session.py).
 SIGN_IN_ERRORS = {"sign_in_denied", "sign_in_expired", "sign_in_failed", "mcp_gate_sign_in_unavailable"}
 

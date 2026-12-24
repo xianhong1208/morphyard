@@ -55,7 +55,7 @@ def open_app(monkeypatch, data_dir, **web):
     monkeypatch.setattr(Config, "_env_refs", {})
     return app_module.create_app(ConfigModel(
         server=ServerConfig(host="127.0.0.1", port=5050, transport="http"),
-        auth=AuthConfig(enabled=False), logging=LoggingConfig(level="WARNING"),
+        auth=AuthConfig(enabled=False, base_url=BASE_URL), logging=LoggingConfig(level="WARNING"),
         app=AppConfig(name="Morphyard", version="1", title="Morphyard", description=""),
         modules=ModulesConfig(enabled=["morphyard"]), files=FilesConfig(data_dir=str(data_dir)),
         web=WebConfig(**web)), transport="http")
