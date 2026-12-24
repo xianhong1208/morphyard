@@ -17,6 +17,7 @@ This module must not import fastmcp / starlette: every module under src/domain/
 logs through it, and the conversion core should stay usable without a web framework.
 """
 
+import glob
 import os
 import sys
 import uuid
@@ -72,11 +73,20 @@ def _format_console_log(record) -> str:
     )
 
 
+def _delete_old_files(directory: str, level_name: str, keep: int) -> None:
+    """Delete all but the newest `keep` log files of one kind. loguru only does this when a file
+    is full, but a restart on another day starts a new file too, so it is also done at startup."""
+    files = glob.glob(os.path.join(glob.escape(directory), f"{level_name}_*.log"))
+    for path in sorted(files, key=os.path.getmtime, reverse=True)[keep:]:
+        os.remove(path)
+
+
 def setup_logger(
     console_level: str = "INFO",
     file_level: str = "DEBUG",
     log_base_dir: str = "logs",
-    rotation: str = "5 MB",
+    max_size: str = "10MB",
+    backup_count: int = 3,
     encoding: str = "utf-8"
 ) -> None:
     """Configure the loguru logging system.
@@ -94,7 +104,8 @@ def setup_logger(
         console_level: Console log level.
         file_level: File log level.
         log_base_dir: Base directory for log files.
-        rotation: Rotation size.
+        max_size: A file that reaches this size is closed and a new one started.
+        backup_count: Older files kept per module and kind, besides the current one.
         encoding: File encoding.
     """
     logger.remove()
@@ -109,9 +120,12 @@ def setup_logger(
         os.makedirs(module_log_dir, exist_ok=True)
 
         for level_name, level_filter in LOG_LEVELS.items():
+            _delete_old_files(module_log_dir, level_name, backup_count)
             logger.add(
                 f"{module_log_dir}/{level_name}_{{time:YYYY-MM-DD}}.log",
-                rotation=rotation,
+                rotation=max_size,
+                retention=backup_count,
+                delay=True,  # no file until there is something to write
                 level=file_level,
                 encoding=encoding,
                 format=_format_file_log,

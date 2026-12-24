@@ -46,6 +46,8 @@ def main():
             console_level=log_level,
             file_level="DEBUG",
             log_base_dir=getattr(log_conf, 'log_dir', 'logs'),
+            max_size=log_conf.max_size,
+            backup_count=log_conf.backup_count,
         )
         logger = get_server_logger()
 
@@ -76,13 +78,9 @@ def main():
         app_instance = create_app(config_obj, transport=transport)
         uvicorn.run(app_instance, host=host, port=port, log_level=log_level.lower())
 
-    except FileNotFoundError as e:
-        from loguru import logger as base_logger
-        base_logger.error(f"Config not found: {e}")
-        sys.exit(1)
     except Exception as e:
-        from loguru import logger as base_logger
-        base_logger.error(f"Startup failed: {e}")
+        # Not through the logger: it may be half set up, or filter the message out.
+        print(f"Startup failed: {e}", file=sys.stderr)
         sys.exit(1)
 
 

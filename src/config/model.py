@@ -75,10 +75,8 @@ class AuthConfig(BaseModel):
 class LoggingConfig(BaseModel):
     """Logging settings."""
     level: str = "INFO"
-    format: str = "colorized"
-    file: str | None = None
     max_size: str = "10MB"
-    backup_count: int = 3
+    backup_count: int = Field(3, ge=0)
     log_dir: str = "logs"
 
 
