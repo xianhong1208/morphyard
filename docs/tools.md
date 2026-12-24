@@ -52,6 +52,7 @@
 - **Pages that already have text are left alone**, even if the text is only a stamped page number. Run `pdf_ocr` before `pdf_page_numbers` and `pdf_watermark`.
 - **The reply says** how many pages got text and names the pages where none was found. If every page already has text, or nothing was recognised, the original comes back unchanged.
 - **Limits.** 100 pages without text per call and 15 minutes (`ENGINE_TIMEOUT` changes the time). Encrypted PDFs need `pdf_unlock` first. Digitally signed PDFs are refused, because the change would make the signature invalid.
+- **Some lines come out wrong.** On our test pages (drawn, 200 and 300 DPI) Tesseract garbled about 1 line in 30 in Chinese text, often by reading a whole Chinese line as English. For a document with no English, `chi_tra` alone does slightly better; with English in it, keep `chi_tra+eng`, because `chi_tra` alone misses about 1 English word in 5.
 - **Not reliable:** vertical text, handwriting, faint or low-resolution scans, and large headings that stand alone on a page. Check names and figures before you rely on copied text.
 
 ### PDF page tools

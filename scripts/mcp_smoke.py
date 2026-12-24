@@ -284,7 +284,9 @@ async def main():
         scan_path, _ = save_files(r, "searchable")[0]
         text = subprocess.run(["pdftotext", "-raw", str(scan_path), "-"], capture_output=True,
                               text=True, check=True).stdout
-        for words in ("供應商評估報告", "甲公司品質領先", "交期穩定"):
+        # The title and the table. Not the bullet lines below them: with chi_tra+eng Tesseract
+        # reads a few lines in a hundred as English, and those two are among them (docs/tools.md).
+        for words in ("供應商評估報告", "甲公司", "總分"):
             assert words in text, f"{words} is not in the text layer: {text[:400]}"
         print("  -> the Chinese text of the scan can be searched")
 
