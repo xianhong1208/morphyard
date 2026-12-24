@@ -25,6 +25,7 @@
 | `pdf_page_numbers` | 頁碼（`{page}`、`{total}`）、頁首與頁尾文字；位置、起始號碼、跳過第一頁、字級、邊距 | 檔案 |
 | `pdf_to_images` | 把頁面轉成 PNG、JPEG 或 WebP，每頁一張圖 | 檔案（單頁）或 ZIP |
 | `images_to_pdf` | 多張圖片（`files`）、一張圖片、多頁 TIFF 或圖片 ZIP → 一個 PDF，每張圖一頁 | 檔案 |
+| `pdf_ocr` | 讓掃描的 PDF 可以搜尋：在沒有文字的頁面加上看不見的文字層 | 檔案 |
 | `job_status` | 取得工具回覆時仍在執行的轉換結果（最多等 20 秒） | 與原工具相同 |
 | `job_cancel` | 停止排隊中或執行中的轉換 | 文字 |
 | `job_list` | 你的轉換：排隊中、執行中與最近完成的 | 文字 |
@@ -43,6 +44,16 @@
 **PDF 頁面轉圖片。** `pdf_to_images` 以 Poppler 的 `pdftoppm` 繪製：`image_format` 為 `png`（預設）、`jpg` 或 `webp`；`dpi` 36–300（預設 150）；`pages` 如 `1-3,7`（空白 = 全部，每次最多 50 頁）；`quality` 1–95，用於 JPEG / WebP。某頁在指定 DPI 下會超過 2500 萬像素時，改用較低 DPI 繪製，並在回覆中說明。單頁回傳圖片本身；多頁回傳一個 ZIP（`<name>_p01.png`…），因為有些 client 會把圖片 resource 變成模型輸入，而 ZIP 對使用者是一次下載。全部圖片合計不得超過 50 MB。有開啟密碼的 PDF 會被拒絕（只有權限密碼的 PDF 可以繪製）。`convert_document` 從 PDF 轉成圖片格式時，會指引模型改用這個工具。
 
 **圖片轉 PDF。** `images_to_pdf` 可在 `files` 接收多張圖片（每張一頁，依給定的順序；每個項目是 `file_id` 或 base64，其中有 PDF 或 ZIP 會被拒絕），或接收一個檔案：一張圖片（PNG、JPEG、WebP、TIFF、GIF、BMP）、多頁 TIFF 的每一頁、GIF / WebP 動畫的第一格，或一個圖片 ZIP，頁序依檔名的自然順序（`page2` 在 `page10` 之前；非圖片檔、`__MACOSX/` 與隱藏檔會略過並列出）。`page_size` 為 `fit`（預設，每頁等於圖片大小，依檔案記錄的解析度，沒有則以 96 DPI 計）、`a4` 或 `letter`（圖片縮放到邊界內並置中）；`orientation` 為 `auto`（寬圖用橫向）、`portrait` 或 `landscape`；`margin_mm` 0–50（`fit` 預設 0，其他預設 10）。會套用 EXIF 方向；JPEG（以及相機 MPO 檔的主圖）逐位元組原樣嵌入，方向由頁面上的擺放方式處理；其他圖片以無損方式儲存；透明處變成白色；相符的 ICC 設定檔會保留。上限：100 頁、單張 5000 萬像素、合計 4 億像素、ZIP 500 個項目、解壓後 200 MB、輸出 100 MB。HEIC / AVIF 尚不支援（1.6）。`convert_document` 把單張圖片轉成 `pdf` 時使用同一套程式，頁面為 `fit`；先前它會對圖片做 OCR，回傳一個只有文字的 PDF。
+
+**可搜尋 PDF。** `pdf_ocr` 辨識掃描頁的文字，以看不見的方式疊在頁面影像上，之後就能搜尋、選取與複製。它以獨立程式執行 [OCRmyPDF](https://github.com/ocrmypdf/OCRmyPDF) 與 Tesseract。
+
+- **語言。** `languages` 是以 `+` 連接的 Tesseract 語言名稱：`chi_tra+eng`（預設）、`chi_sim+eng`、`eng`。Docker image 內含這三種，其他語言要另外安裝 Tesseract 語言包。
+- **保留。** 頁面影像不會重新取樣，畫質不變。書籤、連結、表單欄位與附件都會保留。橫躺的掃描頁會轉正。檔案的「建立程式」屬性會變成 OCRmyPDF。
+- **已經有文字的頁面不會處理**，即使文字只是蓋上去的頁碼。請先執行 `pdf_ocr`，再用 `pdf_page_numbers` 或 `pdf_watermark`。
+- **回覆會說明**有幾頁辨識出文字，並列出沒有找到文字的頁碼。如果每一頁都已經有文字，或完全沒有辨識出文字，會原封不動回傳原檔。
+- **限制。** 每次最多 100 頁沒有文字的頁面，最長 15 分鐘（可用 `ENGINE_TIMEOUT` 調整）。加密的 PDF 要先用 `pdf_unlock` 解鎖。有數位簽章的 PDF 會被拒絕，因為修改會使簽章失效。
+- **有些行會認錯。** 在我們的測試頁（自行繪製，200 與 300 DPI）上，中文大約每 30 行有 1 行變成亂碼，常見原因是 Tesseract 把整行中文當成英文。完全沒有英文的文件，只用 `chi_tra` 會稍好一點；有英文時請保留 `chi_tra+eng`，因為只用 `chi_tra` 大約每 5 個英文單字會漏掉 1 個。
+- **不可靠的情況：** 直書、手寫、模糊或解析度太低的掃描，以及單獨成頁的大標題。使用複製出來的姓名與數字前，請先核對。
 
 ### PDF 頁面工具
 
@@ -101,7 +112,7 @@ client ──(bearer token)──▶ /mcp ──▶ tools ──▶ service.py �
 ## 已知限制
 
 - 一次呼叫只處理一個檔案，`pdf_merge` 與 `images_to_pdf` 除外：它們在 `files` 一次接收最多 20 個檔案（合計 200 MB）。每次呼叫只能注入一個上傳檔的 host，先用 `store_file` 逐一存下，再交出 `file_id`。其他工具每次呼叫處理一個檔案；要對多個檔案跑同一個工具，或依序跑多個工具，請用 `pipeline`（步驟之間檔案不會再經過模型）。分開呼叫時也可以用 `file_id` 把每一步的結果交給下一步。
-- 單檔 50 MB，每次 OCR 最多 30 頁。
+- 單檔 50 MB，每次以 OCR 擷取文字最多 30 頁，`pdf_ocr` 最多 100 頁。
 - 同時執行的轉換數有上限（預設為 CPU 數，最多 8）；其餘排隊等待，超過佇列長度或等待時間時，工具會回答「伺服器忙碌」，稍後再呼叫即可。見[同時轉換](configuration.zh-TW.md#同時轉換)。
 - PDF → 可編輯格式一定有損；PDF 內的表格以啟發式方式還原。
 - 圖片會保留，但附加在抽取出的 Markdown 末尾，而非原本的位置。

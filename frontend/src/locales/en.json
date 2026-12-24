@@ -62,6 +62,15 @@
       "name": "Extract text",
       "about": "Get the text of a document; scans are read with OCR"
     },
+    "ocr-pdf": {
+      "name": "Searchable PDF",
+      "about": "Make the text of a scan searchable",
+      "languages": "Language of the scan",
+      "traditional": "Traditional Chinese and English",
+      "simplified": "Simplified Chinese and English",
+      "english": "English",
+      "skips": "The pages keep their look. Pages that already have text are left as they are."
+    },
     "pdf-to-images": {
       "name": "PDF to images",
       "about": "Save each page as a picture",
@@ -237,7 +246,10 @@
     "already_small": "This PDF was already compact, so it was left as it is.",
     "not_encrypted": "This PDF has no password and no limits, so there is nothing to unlock.",
     "nothing_removed": "There were no details to remove.",
-    "lower_resolution": "Very large pages were saved at a lower resolution."
+    "lower_resolution": "Very large pages were saved at a lower resolution.",
+    "already_searchable": "Every page already has text, so the file was left as it is.",
+    "no_text_recognised": "No text was recognised, so the file was left as it is. Check the language and the quality of the scan.",
+    "some_pages_without_text": "No text was found on some pages. They may be blank or hard to read."
   },
   "sign_in": {
     "title": "Sign in to Morphyard",
@@ -264,6 +276,7 @@
     "operation_refused": "The tool cannot use this file.",
     "pdf_password_required": "This PDF is protected by a password.",
     "pdf_encrypted": "This PDF is encrypted, so the tool cannot change it. Unlock it first.",
+    "pdf_signed": "This PDF is digitally signed. Changing it would make the signature invalid.",
     "pdf_engine_missing": "This server is missing a component this tool needs. Tell its administrator.",
     "pdf_owner_password_required": "Changing this PDF needs its owner password.",
     "pdf_too_many_pages": "This PDF has too many pages for this tool.",

@@ -8,6 +8,7 @@ from src.domain.operations import (  # noqa: F401  (imported to register)
     convert_ops,
     pdf_basic_ops,
     pdf_image_ops,
+    pdf_ocr_ops,
     pdf_page_ops,
     pdf_secure_ops,
 )

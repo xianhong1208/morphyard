@@ -104,7 +104,7 @@ def test_tools_lists_every_file_tool_with_its_options_and_limits(browser):
     r = browser.get("/api/web/tools")
     body = r.json()
     tools = {t["name"]: t for t in body["tools"]}
-    assert set(tools) == FILE_TOOLS and len(tools) == 18
+    assert set(tools) == FILE_TOOLS and len(tools) == 19
     assert (tools["pdf_merge"]["min_files"], tools["pdf_merge"]["max_files"]) == (2, 20)
     assert (tools["pdf_rotate"]["min_files"], tools["pdf_rotate"]["max_files"]) == (1, 1)
     assert tools["pdf_rotate"]["input_formats"] == ["pdf"]

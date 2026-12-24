@@ -31,6 +31,8 @@ ENV UV_COMPILE_BYTECODE=1 \
 #                  chi-sim=Simplified Chinese, eng=English. Without a language pack
 #                  tesseract fails to start instead of degrading, so OCR dies.
 # poppler-utils    Provides pdftoppm; scanned PDFs are rasterized before OCR.
+#                  Also pdftotext, which pdf_ocr reads the result with.
+# (OCRmyPDF, for pdf_ocr, is a Python package: see pyproject.toml.)
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libreoffice-writer \
         libreoffice-calc \

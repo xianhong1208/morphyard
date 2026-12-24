@@ -60,6 +60,13 @@ export const TOOLS = [
     options: () => ({ max_chars: 0 }),
   },
   {
+    slug: 'ocr-pdf',
+    name: 'pdf_ocr',
+    line: 'convert',
+    start: () => ({ languages: 'chi_tra+eng' }),
+    options: (v) => ({ languages: v.languages }),
+  },
+  {
     slug: 'pdf-to-images',
     name: 'pdf_to_images',
     line: 'convert',

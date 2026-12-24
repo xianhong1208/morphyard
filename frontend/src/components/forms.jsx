@@ -179,6 +179,19 @@ function RotateForm({ values, set, files }) {
   )
 }
 
+const LANGUAGES = [['chi_tra+eng', 'traditional'], ['chi_sim+eng', 'simplified'], ['eng', 'english']]
+
+function OcrForm({ values, set }) {
+  const t = useText()
+  return (
+    <>
+      <Pick label={t('tools.ocr-pdf.languages')} name="languages" value={values.languages} onChange={(languages) => set({ languages })}
+        choices={LANGUAGES.map(([value, key]) => [value, t(`tools.ocr-pdf.${key}`)])} />
+      <p className="row">{t('tools.ocr-pdf.skips')}</p>
+    </>
+  )
+}
+
 function CompressForm({ values, set }) {
   const t = useText()
   return (
@@ -316,6 +329,7 @@ function CleanForm({ values, set }) {
 export const FORMS = {
   convert: ConvertForm,
   'extract-text': NoSettings,
+  'ocr-pdf': OcrForm,
   'pdf-to-images': ToImagesForm,
   'images-to-pdf': FromImagesForm,
   merge: MergeForm,

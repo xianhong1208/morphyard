@@ -70,8 +70,8 @@ const wrong = (slug, change, list = pdf()) => {
 }
 
 test('TC-WUI-040 every tool has one address, and what it opens with is either ready or asks for something', () => {
-  assert.equal(new Set(TOOLS.map((tool) => tool.slug)).size, 18)
-  assert.equal(new Set(TOOLS.map((tool) => tool.name)).size, 18)
+  assert.equal(new Set(TOOLS.map((tool) => tool.slug)).size, 19)
+  assert.equal(new Set(TOOLS.map((tool) => tool.name)).size, 19)
   const asks = TOOLS.filter((tool) => wrong(tool.slug, {})).map((tool) => tool.slug)
   assert.deepEqual(asks, ['extract-pages', 'delete-pages', 'reorder', 'watermark', 'protect', 'unlock'])
 })

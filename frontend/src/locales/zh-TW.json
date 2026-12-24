@@ -59,6 +59,15 @@
       "name": "擷取文字",
       "about": "取出文字，掃描檔會自動辨識"
     },
+    "ocr-pdf": {
+      "name": "可搜尋 PDF",
+      "about": "讓掃描檔的文字可以搜尋和複製",
+      "languages": "掃描檔的語言",
+      "traditional": "繁體中文＋英文",
+      "simplified": "簡體中文＋英文",
+      "english": "英文",
+      "skips": "頁面看起來和原本一樣，已經有文字的頁面不會更動。"
+    },
     "pdf-to-images": {
       "name": "PDF 轉圖片",
       "about": "每頁存成一張圖",
@@ -232,7 +241,10 @@
     "already_small": "這份 PDF 已經很精簡，所以保持原樣。",
     "not_encrypted": "這份 PDF 沒有密碼或限制，不需要解鎖。",
     "nothing_removed": "沒有需要清除的資訊。",
-    "lower_resolution": "尺寸太大的頁面已降低解析度儲存。"
+    "lower_resolution": "尺寸太大的頁面已降低解析度儲存。",
+    "already_searchable": "每一頁都已經有文字，所以保持原樣。",
+    "no_text_recognised": "沒有辨識出文字，所以保持原樣。請確認語言是否正確、掃描是否清楚。",
+    "some_pages_without_text": "有些頁面沒有找到文字，可能是空白頁或不夠清楚。"
   },
   "sign_in": {
     "title": "登入 Morphyard",
@@ -259,6 +271,7 @@
     "operation_refused": "這個工具不能處理這個檔案。",
     "pdf_password_required": "這份 PDF 有密碼保護。",
     "pdf_encrypted": "這份 PDF 有加密，工具無法修改。請先解鎖。",
+    "pdf_signed": "這份 PDF 有數位簽章，修改後簽章會失效。",
     "pdf_engine_missing": "伺服器缺少這個工具需要的元件，請通知管理員。",
     "pdf_owner_password_required": "修改這份 PDF 需要擁有者密碼。",
     "pdf_too_many_pages": "這份 PDF 的頁數超過這個工具的上限。",

@@ -54,7 +54,7 @@ app:
 
 convert:
   max_input_mb: ${MAX_INPUT_MB:-50}         # per-file limit
-  engine_timeout_sec: ${ENGINE_TIMEOUT:-}    # seconds per engine call; empty = each engine's default (LibreOffice 180, Pandoc 120, OCR 300)
+  engine_timeout_sec: ${ENGINE_TIMEOUT:-}    # seconds per engine call; empty = each engine's default (LibreOffice 180, Pandoc 120, OCR 300, searchable PDF 900)
   max_hops: 3                               # longest multi-hop conversion path (overrides registry.MAX_HOPS)
   # Conversions beyond the limit wait in a first-in, first-out queue; when it is full, a new one is
   # refused as busy (MCP tool error). Tool calls run as jobs and wait in the queue without

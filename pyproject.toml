@@ -22,6 +22,8 @@ dependencies = [
     "pypdf>=5.0.0",              # PDF split / merge / rotate / encrypt
     "pillow>=13.0.0",            # image conversion (13.0 fixes the 12.x advisories)
     "pikepdf>=10.0.0",           # PDF compress / unlock / permissions / metadata (MPL-2.0, bundles qpdf)
+    "ocrmypdf>=17.15.1",         # searchable PDFs, run as a separate program (MPL-2.0; its fpdf2 and img2pdf are LGPL)
+    "pypdfium2>=5.16.0",         # draws the pages for ocrmypdf, so that it needs no Ghostscript (BSD / Apache-2.0)
     "reportlab>=4.4",            # text and image overlays for PDF watermarks and page numbers (BSD)
 ]
 # Stateless service: no sqlalchemy / alembic / psycopg2

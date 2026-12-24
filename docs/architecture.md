@@ -30,6 +30,7 @@ src/
 │   ├── pdf_secure_ops.py     pdf_compress / pdf_protect / pdf_unlock / pdf_metadata / pdf_strip_metadata
 │   ├── pdf_page_ops.py       pdf_merge / pdf_delete_pages / pdf_reorder_pages / pdf_watermark / pdf_page_numbers
 │   ├── pdf_image_ops.py      pdf_to_images / images_to_pdf
+│   ├── pdf_ocr_ops.py        pdf_ocr (OCRmyPDF, domain/convert/pdf_ocr.py)
 │   └── sources.py            Lazy input sources: file_content (base64 / text), a stored file_id (owner-checked) or a url
 ├── domain/fetch/            URL inputs (#35)
 │   ├── policy.py             Which addresses may be reached: public only, allow/deny lists, IPv6-embedded IPv4
@@ -56,6 +57,7 @@ src/
     ├── pdf_secure_tools.py    pdf_compress / pdf_protect / pdf_unlock / pdf_metadata / pdf_strip_metadata
     ├── pdf_page_tools.py      pdf_merge / pdf_delete_pages / pdf_reorder_pages / pdf_watermark / pdf_page_numbers
     ├── pdf_image_tools.py     pdf_to_images / images_to_pdf
+    ├── pdf_ocr_tools.py       pdf_ocr
     ├── file_inputs.py         FileInput and the `files` parameter (pdf_merge, images_to_pdf)
     └── upload_tools.py        store_file / create_upload
 ```

@@ -272,6 +272,24 @@ async def main():
             assert save_files(r, "rotated")[0][1].startswith(b"%PDF-")
             print(f"  -> link downloaded {len(downloaded)}B identical; {file_id} chained")
 
+        # -- Scenario 11: "I scanned this, make it searchable" --
+        print("\n=== Scenario 11: 'make this scan searchable' -> pdf_ocr ===")
+        r = await client.call_tool("pipeline", {
+            "file_content": base64.b64encode(pdf_bytes).decode(), "file_name": "report.pdf",
+            "steps": [{"tool": "pdf_to_images", "args": {"dpi": 200, "image_format": "jpg"}},
+                      {"tool": "images_to_pdf", "args": {}}, {"tool": "pdf_ocr", "args": {}}],
+        })
+        for b in r.content:
+            print("  " + describe(b))
+        scan_path, _ = save_files(r, "searchable")[0]
+        text = subprocess.run(["pdftotext", "-raw", str(scan_path), "-"], capture_output=True,
+                              text=True, check=True).stdout
+        # The title and the table. Not the bullet lines below them: with chi_tra+eng Tesseract
+        # reads a few lines in a hundred as English, and those two are among them (docs/tools.md).
+        for words in ("供應商評估報告", "甲公司", "總分"):
+            assert words in text, f"{words} is not in the text layer: {text[:400]}"
+        print("  -> the Chinese text of the scan can be searched")
+
     print(f"\nAll scenarios passed. Output files are in {WORK}")
 
 
