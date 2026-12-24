@@ -29,6 +29,7 @@ Everything is in [`config/config.yaml`](../config/config.yaml) and reads environ
 | `MORPHYARD_URL_TIMEOUT_SEC` | `60` | Seconds for a whole fetch, redirects included (at most 600). |
 | `MORPHYARD_TOOL_POLICY_ENABLED` | `false` | MCP Gate tool approvals, access rules, quotas and call reports. See [Tool approvals, access rules and quotas](#tool-approvals-access-rules-and-quotas). |
 | `MORPHYARD_WEB_ENABLED` | `true` | The web app's API under `/api/web`. See [Web app](#web-app). |
+| `MORPHYARD_WEB_SIGN_IN` | `auto` | `auto`: people sign in to the web app with MCP Gate when `AUTH_ENABLED=true`. `off`: nobody signs in to it. |
 | `LOG_LEVEL` | `INFO` | Level of the console output. The files in `logs/` always include DEBUG; `logging.max_size` (10 MB) and `logging.backup_count` (3) in `config/config.yaml` limit them, and older files are deleted. Neither holds file contents, passwords, document text or signed links: tool arguments are logged as names, formats, numbers and lengths. |
 
 In the YAML, `auth.required_scopes` lets you demand a scope such as `mcp:tools:invoke` on every token, and `auth.audience` overrides the derived audience for the rare case where the registered resource URI is not `<base_url>/mcp`.
@@ -285,10 +286,27 @@ To update the copy of the hooks file, copy MCP Gate's `examples/mcp_gate_hooks.p
 
 The web app is being built for 1.6; so far there is its API, `/api/web`, and no pages. It is on by default. `MORPHYARD_WEB_ENABLED=false` turns it off.
 
-- **With authentication on** it takes the same MCP Gate tokens as `/mcp`. A person has the same files and jobs in both places.
+- **With authentication on** people sign in with MCP Gate (below). A person has the same files and jobs here and over `/mcp`.
 - **With authentication off** anyone who can reach the server can use it, as with `/mcp`. Each browser gets a random id in an HttpOnly cookie and sees only its own files and jobs.
 - **With the tool policy on**, approvals, access rules, scopes and quotas apply to a run from the web app as to an MCP call of the same tool, and the run is reported to MCP Gate. Uploading and downloading a file is not a tool call: it is neither counted nor reported.
 - The limits for file size, stored files and jobs are the ones above. The web app takes uploaded files only, not URLs.
+
+### Signing in
+
+There are two ways to sign in. The app offers the ones that work for the address it was opened at.
+
+| Way | When it is offered |
+|---|---|
+| MCP Gate's sign-in page | The public address (`MORPHYARD_PUBLIC_URL`, or `MORPHYARD_BASE_URL` when that is empty) is `https`, or it is `localhost` and the app is opened on the same computer. MCP Gate sends people back to no other address. |
+| A pasted token | Always. Use a personal access token issued in MCP Gate for this server. |
+
+- **Nothing to set up in MCP Gate.** At the first sign-in Morphyard registers itself there as "Morphyard web app" and keeps the client in `<data folder>/web_client.json` (mode 600). With `OAUTH_DCR_AUTO_APPROVE=false` in MCP Gate, an admin approves that client once in its console.
+- **Behind an https proxy**, set `MORPHYARD_PUBLIC_URL` to the address people open.
+- **A session lasts up to 12 hours**, or until a pasted token expires. A restart of Morphyard signs everybody out. The browser gets a session id in an HttpOnly cookie, never a token.
+- **Signing out** also revokes the sign-in in MCP Gate. A pasted token is not revoked.
+- **Revoking a person's token in MCP Gate** ends the session when the [revocation feed](#token-revocation) is on. Without the feed it ends at the next renewal, when the access token expires (15 minutes by default in MCP Gate).
+
+`MORPHYARD_WEB_SIGN_IN=off` opens the web app to anyone who can reach the server, while `/mcp` keeps asking for tokens. Use it only on a network you trust. Morphyard logs a warning at each start. MCP Gate's rules and quotas for a person do not apply to people who have not signed in, and their runs are not reported. Tools that are not approved, or that need a scope, stay closed to them.
 
 The API can change in any release. Programs should use the MCP tools.
 

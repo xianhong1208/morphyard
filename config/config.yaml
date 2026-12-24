@@ -100,9 +100,10 @@ fetch:
 
 # The web app's API (/api/web). With authentication on it takes the same MCP Gate tokens as /mcp;
 # with authentication off anyone who can reach the server can use it, and each browser sees only its
-# own files.
+# own files. sign_in: off does the same for the web app alone, while /mcp keeps asking for tokens.
 web:
   enabled: ${MORPHYARD_WEB_ENABLED:-true}
+  sign_in: "${MORPHYARD_WEB_SIGN_IN:-auto}"     # auto (follow auth.enabled) | off
 
 modules:
   enabled:

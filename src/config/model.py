@@ -195,8 +195,11 @@ class FetchConfig(BaseModel):
 
 
 class WebConfig(BaseModel):
-    """The web app (`web:`): its API under /api/web. Sign-in follows `auth.enabled`."""
+    """The web app (`web:`): its API under /api/web."""
     enabled: bool = True
+    # auto: people sign in with MCP Gate when auth.enabled is true. off: nobody signs in to the web
+    # app, even while /mcp asks for tokens.
+    sign_in: Literal["auto", "off"] = "auto"
 
 
 class AppConfig(BaseModel):

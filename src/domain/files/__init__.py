@@ -68,7 +68,7 @@ def resolve_public_url(config) -> str:
     return url.rstrip("/")
 
 
-def _is_loopback_url(url: str) -> bool:
+def is_loopback_url(url: str) -> bool:
     host = urlsplit(url).hostname or ""
     if host == "localhost" or host.endswith(".localhost"):
         return True
@@ -100,7 +100,7 @@ def init_files(config, env_refs: dict | None = None) -> FilesRuntime:
     public_url = resolve_public_url(config)
     signer = LinkSigner(key, public_url)
     host = getattr(config.server, "host", "")
-    if _is_loopback_url(public_url) and host not in ("127.0.0.1", "localhost", "::1"):
+    if is_loopback_url(public_url) and host not in ("127.0.0.1", "localhost", "::1"):
         logger.warning(
             f"Download links point at {public_url}, a loopback address, while the server listens on "
             f"{host}: people on other machines cannot open them. Set MORPHYARD_PUBLIC_URL to the "
@@ -181,6 +181,6 @@ __all__ = [
     "DEFAULT_TTL_SEC", "MAX_TTL_SEC", "UPLOAD_TTL_SEC", "FilesRuntime", "PendingUpload", "Uploads",
     "UploadNotFound", "UploadUsed", "KeptFile", "LinkSigner", "LocalStore", "ResultStore",
     "SigningKeyError", "StoreFullError", "StoredFile", "SweepResult", "files_lifespan",
-    "files_status", "get_runtime", "get_signer", "get_store", "init_files", "keep_results", "new_file_id", "NewFile", "owner_key",
+    "files_status", "get_runtime", "get_signer", "get_store", "init_files", "is_loopback_url", "keep_results", "new_file_id", "NewFile", "owner_key",
     "resolve_public_url", "safe_mime", "safe_name", "set_runtime", "valid_file_id",
 ]

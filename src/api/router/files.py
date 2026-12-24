@@ -19,8 +19,9 @@ from src.domain.files import get_signer, get_store
 router = APIRouter(tags=["Files"])
 
 FILES_PREFIX = "/files/"
-# Paths whose query string is a signature (downloads here, uploads in uploads.py).
-SIGNED_PREFIXES = (FILES_PREFIX, "/uploads/")
+# Paths whose query string is a signature (downloads here, uploads in uploads.py) or a sign-in's
+# code and state (web_session.py).
+SIGNED_PREFIXES = (FILES_PREFIX, "/uploads/", "/api/web/sign-in")
 
 _NOT_FOUND = {
     "error": "not_found",

@@ -29,6 +29,7 @@
 | `MORPHYARD_URL_TIMEOUT_SEC` | `60` | 一次下載（含轉址）的總秒數，最多 600。 |
 | `MORPHYARD_TOOL_POLICY_ENABLED` | `false` | MCP Gate 的 tool 核准、存取規則、配額與呼叫回報。見 [Tool 核准、存取規則與配額](#tool-核准存取規則與配額)。 |
 | `MORPHYARD_WEB_ENABLED` | `true` | 網頁應用程式的 API（`/api/web`）。見[網頁應用程式](#網頁應用程式)。 |
+| `MORPHYARD_WEB_SIGN_IN` | `auto` | `auto`：`AUTH_ENABLED=true` 時，使用網頁要先用 MCP Gate 登入。`off`：使用網頁不需登入。 |
 | `LOG_LEVEL` | `INFO` | 終端機輸出的等級；`logs/` 裡的檔案一律包含 DEBUG，用量由 `config/config.yaml` 的 `logging.max_size`（10 MB）與 `logging.backup_count`（3）限制，更舊的檔案會自動刪除。兩者都不會寫入檔案內容、密碼、文件文字或簽章連結，工具參數只記名稱、格式、數字與長度。 |
 
 YAML 中的 `auth.required_scopes` 可要求每個 token 都必須帶有某個 scope（例如 `mcp:tools:invoke`）；`auth.audience` 則可在註冊的 resource URI 不是 `<base_url>/mcp` 的少數情況下覆寫推導值。
@@ -285,10 +286,27 @@ Morphyard 以離線方式驗證 MCP Gate 的 token，因此預設情況下，在
 
 網頁應用程式預定在 1.6 推出，目前只有它的 API（`/api/web`），還沒有頁面。預設開啟，設定 `MORPHYARD_WEB_ENABLED=false` 可關閉。
 
-- **開啟認證時**，它接受和 `/mcp` 相同的 MCP Gate token。同一個人在兩邊看到的檔案和工作是同一份。
+- **開啟認證時**，使用者用 MCP Gate 登入（見下方）。同一個人在網頁和 `/mcp` 看到的檔案和工作是同一份。
 - **關閉認證時**，連得到伺服器的人都能使用，和 `/mcp` 一樣。每個瀏覽器會得到一個隨機 id，存在 HttpOnly cookie 裡，只看得到自己的檔案和工作。
 - **開啟 tool policy 時**，從網頁執行工具和用 MCP 呼叫同一個工具一樣，要通過核准、存取規則、scope 和配額檢查，也會回報給 MCP Gate。上傳和下載檔案不算呼叫工具，不計入配額，也不回報。
 - 檔案大小、暫存空間和工作數量沿用上面的限制。網頁只接受上傳的檔案，不接受網址。
+
+### 登入
+
+登入方式有兩種，網頁會依照你開啟的網址，只提供能用的方式。
+
+| 方式 | 什麼時候提供 |
+|---|---|
+| MCP Gate 的登入頁 | 對外網址（`MORPHYARD_PUBLIC_URL`，留空則用 `MORPHYARD_BASE_URL`）是 `https`，或是 `localhost` 而且在同一台電腦上開啟。MCP Gate 不會把人送回其他網址。 |
+| 貼上 token | 一律提供。請使用在 MCP Gate 為這台伺服器簽發的個人存取 token。 |
+
+- **MCP Gate 不需要另外設定。** 第一次登入時，Morphyard 會自動在 MCP Gate 註冊為「Morphyard web app」，並把 client 資料存在 `<資料夾>/web_client.json`（權限 600）。如果 MCP Gate 設定了 `OAUTH_DCR_AUTO_APPROVE=false`，管理員要在主控台核准這個 client 一次。
+- **前面有 https 反向代理時**，把 `MORPHYARD_PUBLIC_URL` 設為使用者開啟的網址。
+- **一次登入最長 12 小時**，貼上的 token 則到它過期為止。Morphyard 重新啟動後，所有人都要重新登入。瀏覽器只會拿到 HttpOnly cookie 裡的 session id，不會拿到 token。
+- **登出**時，也會在 MCP Gate 撤銷這次登入。貼上的 token 不會被撤銷。
+- **在 MCP Gate 撤銷某人的 token** 時，如果開啟了[撤銷清單](#token-撤銷)，對方的登入會跟著失效。沒開啟的話，會在 access token 到期、需要續期時失效（MCP Gate 預設 15 分鐘）。
+
+設定 `MORPHYARD_WEB_SIGN_IN=off` 後，連得到伺服器的人都能使用網頁，`/mcp` 則照樣要求 token。只適合用在你信任的網路，Morphyard 每次啟動都會記錄一則警告。MCP Gate 針對個人設定的規則和配額，對沒登入的人不適用，他們執行工具也不會回報。未核准的工具和需要 scope 的工具，他們仍然不能使用。
 
 這個 API 在任何版本都可能改變，程式請使用 MCP 工具。
 
