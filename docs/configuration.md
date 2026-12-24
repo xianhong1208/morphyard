@@ -27,8 +27,8 @@ Everything is in [`config/config.yaml`](../config/config.yaml) and reads environ
 | `MORPHYARD_URL_FETCH` | `true` | Tools take a file by `url`. `false` refuses every URL. See [URL inputs](#url-inputs). |
 | `MORPHYARD_URL_ALLOW` / `MORPHYARD_URL_DENY` | empty | Comma lists of networks (CIDR) and exact host names: LAN hosts that may be fetched, and hosts that never are (deny wins). |
 | `MORPHYARD_URL_TIMEOUT_SEC` | `60` | Seconds for a whole fetch, redirects included (at most 600). |
-| `MORPHYARD_TOOL_POLICY_ENABLED` | `false` | MCP Gate tool approvals and access rules. See [Tool approvals and access rules](#tool-approvals-and-access-rules). |
-| `LOG_LEVEL` | `INFO` | Level of the console output. The files in `logs/` always include DEBUG. Neither holds file contents, passwords, document text or signed links: tool arguments are logged as names, formats, numbers and lengths. |
+| `MORPHYARD_TOOL_POLICY_ENABLED` | `false` | MCP Gate tool approvals, access rules, quotas and call reports. See [Tool approvals, access rules and quotas](#tool-approvals-access-rules-and-quotas). |
+| `LOG_LEVEL` | `INFO` | Level of the console output. The files in `logs/` always include DEBUG; `logging.max_size` (10 MB) and `logging.backup_count` (3) in `config/config.yaml` limit them, and older files are deleted. Neither holds file contents, passwords, document text or signed links: tool arguments are logged as names, formats, numbers and lengths. |
 
 In the YAML, `auth.required_scopes` lets you demand a scope such as `mcp:tools:invoke` on every token, and `auth.audience` overrides the derived audience for the rare case where the registered resource URI is not `<base_url>/mcp`.
 
@@ -149,6 +149,16 @@ r3 = await client.call_tool("pdf_compress", {"file_id": "<file_id from r2>"})
 - A `file_id` works only for the person whose call produced it, until it expires. An id that is unknown, expired or someone else's gets the same answer, so it never tells whether a file exists. With authentication off, everyone is the same person (`anonymous`).
 - `file_name` / `mime_type` may still be given with a `file_id`; otherwise the stored name and type are used. The usual 50 MB input limit applies.
 
+## Docker user
+
+Since 1.5.1 the server in the Docker image runs as the user `morphyard` (uid and gid 10001). The container still starts as root, only to give the data folder (`MORPHYARD_DATA_DIR`, `/app/data` by default) and `/app/logs` to that user.
+
+- **Existing volumes** need nothing: files written by the root server of 1.5.0 change owner at the first start. Going back to 1.5.0 works too.
+- **A bind mount** (`-v ./data:/app/data`) changes owner on the host as well. Use a folder that holds nothing else.
+- **Files you mount**, such as your own `config.yaml`, must be readable by uid 10001. A file with mode 600 that belongs to root is not.
+- **Without root at all**: `docker run --user 10001:10001`, also with `--cap-drop ALL`; in Kubernetes `runAsNonRoot: true`, `runAsUser: 10001`, `fsGroup: 10001`. The owner of existing files is then not changed, so start once without `--user` on a volume from 1.5.0.
+- **`--cap-drop ALL` without `--user`** does not start: changing the owner and the user needs those capabilities.
+
 ## URL inputs
 
 Every tool that takes a file also takes `url`: an http or https address Morphyard downloads the file from (and `pdf_merge` items take `{url}`). The name comes from the server's `Content-Disposition`, else the last part of the URL path, unless `file_name` is given; the format is detected as for any input. The usual input limit (`MAX_INPUT_MB`) applies.
@@ -232,30 +242,41 @@ The first poll fetches the whole list; later polls ask only for revocations sinc
    ```
 4. **Check it.** The startup log says `MCP Gate revocation feed: ENABLED …`; `curl -s localhost:5055/health` shows a recent `revocation.last_success`. Revoke a test token in MCP Gate; within `poll_interval_sec` a call to `/mcp` with it gets 401. `HTTP 401: invalid_client` in `last_error` means wrong credentials; `HTTP 403: unauthorized_client` means the client is not bound to a server.
 
-## Tool approvals and access rules
+## Tool approvals, access rules and quotas
 
-Off by default. Turn it on and Morphyard runs MCP Gate's own server-side middleware on its tools (MCP Gate 1.6; `src/auth/mcp_gate_hooks.py` is an unmodified copy of MCP Gate's `examples/mcp_gate_hooks.py`):
+Off by default. Turn it on and Morphyard runs MCP Gate's own server-side middleware on its tools (approvals and rules need MCP Gate 1.6, quotas and call reports 1.7; `src/auth/mcp_gate_hooks.py` is an unmodified copy of MCP Gate's `examples/mcp_gate_hooks.py`):
 
 - **Approvals.** Only tool definitions an admin approved in MCP Gate's console are listed by `tools/list` and run by `tools/call`. Each definition is pinned by a SHA-256 hash, so a changed description counts as a new definition. A definition MCP Gate does not know yet is hidden at once and reported to it, and waits in the console as pending. A refused call gets the same answer as an unknown tool: `Tool '<name>' is not available on this server.`
 - **Access rules.** The rules set on Morphyard's *Access* tab in MCP Gate apply to each token (its `jti`, `client_id`, `sub` and `scope`). A tool denied to the caller, or outside its "only these tools" rule, is hidden and refused like an unknown tool. A tool in a scope the token lacks is listed, and its call gets **HTTP 403** `WWW-Authenticate: Bearer error="insufficient_scope", scope="<scope>"`. A client that supports step-up asks the user for that scope and retries. Other clients show the reason, which names the scope. A change in the console reaches Morphyard within one poll.
-- **Pipelines.** Each `pipeline` step is checked as if its tool were called directly, so a rule on a tool cannot be bypassed through `pipeline`. A refused step answers `Step k of n (<tool>): …` as a tool error, not as a 403.
+- **Quotas.** The limits per minute and per day set on the *Access* tab. A call over a limit is refused with an error that says when to try again: `Quota reached for tool 'pdf_rotate': 100 calls per day. Try again in 5 h 12 min.`
+- **Call reports.** Every tool call is reported to MCP Gate's *Tool Calls* page in the background: tool name, token id, outcome, a reason code, start time and duration. Arguments, file names, results and error messages are not sent. MCP Gate counts the daily quotas from these reports.
+- **Pipelines.** Each `pipeline` step is checked, counted and reported as if its tool were called directly, so neither a rule nor a quota can be bypassed through `pipeline`. A refused step answers `Step k of n (<tool>): …` as a tool error, not as a 403. When one step has no room left in a quota, nothing runs and no step is counted.
+
+What the counts do and do not cover:
+
+- The `pipeline` call itself also counts, so a pipeline of two steps uses three calls of a quota on every tool.
+- A step counts once, however many files it runs on. A direct call of a one-file tool counts once per file.
+- A step that did not run because an earlier one failed is not reported, and its daily count is given back at the next poll. Its per-minute count stays for the rest of that minute.
+- A long conversion that answers with a `job_id` is reported as `ok` when the `job_id` is handed out; a later failure of the job is not reported. The steps of a pipeline are reported when they end.
+- `job_status`, `job_list` and the other helper tools count like any other tool: a quota on every tool includes them.
+- Per-minute limits are kept in memory and start at zero after a restart. Reports still waiting are sent at shutdown; if MCP Gate cannot be reached then, they are lost.
 
 | Variable / setting | Default | Description |
 |---|---|---|
-| `MORPHYARD_TOOL_POLICY_ENABLED` (`auth.tool_policy.enabled`) | `false` | Turn it on. Off = nothing is polled, nothing is cached, and every tool is listed to every valid token, as before. Needs authentication on; on with `AUTH_ENABLED=false` refuses to start. |
+| `MORPHYARD_TOOL_POLICY_ENABLED` (`auth.tool_policy.enabled`) | `false` | Turn it on. Off = nothing is polled, reported or cached, no quota applies, and every tool is listed to every valid token, as before. Needs authentication on; on with `AUTH_ENABLED=false` refuses to start. |
 | `MORPHYARD_REVOCATION_CLIENT_ID` / `_SECRET` | — | The policy feed takes the same resource-server client as the revocation feed ([Token revocation](#token-revocation), steps 1–2), whether or not the revocation feed itself is on. Empty refuses to start; the secret must stay an `${ENV_VAR}` reference. |
 | `MORPHYARD_TOOL_POLICY_POLL_INTERVAL` (`poll_interval_sec`) | `15` | Seconds between polls of `POST <MCP Gate>/oauth/policy` (5–3600). |
 | `MORPHYARD_TOOL_POLICY_FAIL_MODE` (`fail_mode`) | `closed` | Before any policy was received (MCP Gate never reached, no cache): `closed` hides every tool, as MCP Gate recommends; `open` lists and runs every tool until the first policy arrives, and no rule applies until then. |
 
 The last policy received is cached in `<MORPHYARD_DATA_DIR>/mcp_gate_policy.json` (mode 600, written atomically). While MCP Gate is unreachable that policy keeps applying, also across a restart. Protect the file like the data directory: whoever can write it can loosen the policy until the next successful poll. Morphyard still verifies tokens against MCP Gate's JWKS, which it fetches on first use, so after a restart with MCP Gate down no token verifies until MCP Gate answers.
 
-Startup logs `MCP Gate tool approvals and access rules: ENABLED …` or `off`. `GET /health` reports `tool_policy`: `state` is `feed` (from MCP Gate), `cache` (from the cache file, MCP Gate not answered yet), `open`, or `closed` (every tool hidden, which turns `status` into `degraded`). It also reports how many approved definitions, rules and scoped tools the policy holds.
+Startup logs `MCP Gate tool approvals, access rules, quotas and call reports: ENABLED …` or `off`. `GET /health` reports `tool_policy`: `state` is `feed` (from MCP Gate), `cache` (from the cache file, MCP Gate not answered yet), `open`, or `closed` (every tool hidden, which turns `status` into `degraded`). It also reports how many approved definitions, rules, scoped tools and quotas the policy holds.
 
 **Setting it up:**
 
 1. Set up the resource-server client as for the [revocation feed](#token-revocation) (steps 1–2), and set `MORPHYARD_REVOCATION_CLIENT_ID` / `_SECRET`.
 2. Set `MORPHYARD_TOOL_POLICY_ENABLED=true` and restart. On the first call Morphyard reports its tools; a new service's tools wait as pending in MCP Gate (*Services → Morphyard → Tools*) and stay hidden until approved. *Approve all* approves a service's first list in one step.
-3. **Check it.** In MCP Gate, Morphyard's page shows *Tool approvals: enforced* and **Access rules enforced**. `curl -s localhost:5055/health` shows `tool_policy.state: feed`.
+3. **Check it.** In MCP Gate, Morphyard's page shows *Tool approvals: enforced* and **Access rules enforced**, and a call you make appears under *Tool Calls* within about 10 seconds. `curl -s localhost:5055/health` shows `tool_policy.state: feed`.
 
 To update the copy of the hooks file, copy MCP Gate's `examples/mcp_gate_hooks.py` to `src/auth/mcp_gate_hooks.py`, copy its `tests/fixtures/tool_hash_vectors.json` and `tool_policy_vectors.json` to `tests/fixtures/mcp_gate/`, update `HOOKS_SOURCE` in `src/auth/tool_policy.py`, and run the tests: they check that the copy reproduces every golden vector.
 

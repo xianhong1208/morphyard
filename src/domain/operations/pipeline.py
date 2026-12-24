@@ -24,6 +24,7 @@ work, so a long pipeline releases the slot between steps and cannot starve other
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from typing import Any
 
@@ -213,12 +214,14 @@ def _unique_names(files: list[OutputFile]) -> list[str]:
 
 async def run(steps: list[PlannedStep], sources: list[InputSource], *,
               output_name: str | None = None, zip_outputs: bool = False,
-              progress: Progress | None = None, notify: Notify | None = None) -> OpResult:
+              progress: Progress | None = None, notify: Notify | None = None,
+              around_step: Callable[[int], AbstractContextManager] | None = None) -> OpResult:
     """Run a planned pipeline on its input sources; the last step's files are the result.
 
     `progress(done, total, message)` is called before each run of a step, with `done` growing
     from 0 to the number of steps (fractions while a step runs over several files).
     `notify` gets the operations' own messages (convert_document's), as in a single call.
+    `around_step(number)` is entered around the run of each step and sees its exception.
     """
     total = len(steps)
 
@@ -232,16 +235,17 @@ async def run(steps: list[PlannedStep], sources: list[InputSource], *,
     first_name: str | None = None
     for step in steps:
         label = _label(step.number, total, step.op.name)
-        if step.op.arity is Arity.MANY_TO_ONE:
-            await say(step.number - 1, f"{label}: {len(current)} file(s)")
-            results = [await _run(step, total, current, 1, 1, [""], notify)]
-        else:
-            results = []
-            for i, source in enumerate(current, start=1):
-                await say(step.number - 1 + (i - 1) / len(current),
-                          f"{label}: file {i} of {len(current)}" if len(current) > 1 else label)
-                results.append(await _run(step, total, [source], i, len(current),
-                                          [names[i - 1]], notify))
+        with around_step(step.number) if around_step is not None else nullcontext():
+            if step.op.arity is Arity.MANY_TO_ONE:
+                await say(step.number - 1, f"{label}: {len(current)} file(s)")
+                results = [await _run(step, total, current, 1, 1, [""], notify)]
+            else:
+                results = []
+                for i, source in enumerate(current, start=1):
+                    await say(step.number - 1 + (i - 1) / len(current),
+                              f"{label}: file {i} of {len(current)}" if len(current) > 1 else label)
+                    results.append(await _run(step, total, [source], i, len(current),
+                                              [names[i - 1]], notify))
         if first_name is None:
             first_name = results[0].files[0].name if results[0].files else None
         produced = [f for r in results for f in r.files]

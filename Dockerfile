@@ -58,13 +58,20 @@ RUN uv sync --no-dev
 # Warm it up at build time so the first user request does not wait for nothing.
 RUN soffice --headless --terminate_after_init >/dev/null 2>&1 || true
 
+# The server runs as this user. The number is part of the interface: it owns the files in the volume.
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin morphyard \
+    && mkdir -p data logs \
+    && chown morphyard:morphyard data logs
+
 # Stored files and the download-link signing key. Keep the volume to keep links working
 # across container re-creates; losing it only loses files that expire within the hour anyway.
 VOLUME /app/data
 
 EXPOSE 5055
 
-# --no-sync: the image is already synced without the dev group. A plain `uv run`
-# syncs the default groups, so every new container would download pytest and ruff
-# before starting, or fail to start without network.
-CMD ["uv", "run", "--no-sync", "python", "main.py", "--config", "config/config.yaml"]
+# Starts as root, gives the data and log folders to morphyard, then runs the command as morphyard.
+ENTRYPOINT ["sh", "/app/scripts/docker_entrypoint.sh"]
+
+# The environment's own Python, not `uv run`: uv needs a cache folder it can write to, which a user
+# given with --user does not have, and a plain `uv run` would install the dev group at every start.
+CMD ["/app/.venv/bin/python", "main.py", "--config", "config/config.yaml"]

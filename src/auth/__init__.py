@@ -27,6 +27,7 @@ from src.auth.tool_policy import (
     ToolPolicy,
     build_tool_policy,
     check_pipeline_steps,
+    count_pipeline_steps,
     get_tool_policy,
     set_tool_policy,
     tool_policy_status,
@@ -119,11 +120,11 @@ def init_tool_policy(config, env_refs=None) -> ToolPolicy | None:
     if settings is None:
         return None
     if tp is None:
-        logger.info("MCP Gate tool approvals and access rules: off (auth.tool_policy.enabled: false) "
+        logger.info("MCP Gate tool approvals, access rules, quotas and call reports: off (auth.tool_policy.enabled: false) "
                     "- every tool is listed to every valid token")
         return None
     logger.info(
-        f"MCP Gate tool approvals and access rules: ENABLED (feed: {tp.feed.center}/oauth/policy, "
+        f"MCP Gate tool approvals, access rules, quotas and call reports: ENABLED (feed: {tp.feed.center}/oauth/policy, "
         f"client: {tp.feed.client_id}, poll every {tp.pinning.poll_interval:g}s, "
         f"fail_mode: {tp.fail_mode}, cache: {tp.pinning.cache_file})")
     return tp
@@ -136,6 +137,7 @@ __all__ = [
     "build_auth_provider",
     "check_pipeline_steps",
     "check_revoked",
+    "count_pipeline_steps",
     "get_revocation_list",
     "get_tool_policy",
     "init_revocation",

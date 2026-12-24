@@ -1,4 +1,4 @@
-"""MCP Gate tool approvals, access rules and step-up on Morphyard (`auth.tool_policy`, off by default).
+"""MCP Gate tool approvals, access rules, step-up, quotas and call reports on Morphyard (`auth.tool_policy`, off by default).
 
 The vendored hooks file (src/auth/mcp_gate_hooks.py) must reproduce MCP Gate's golden vectors, copied to
 tests/fixtures/mcp_gate/. The app tests build the real app (real Morphyard tools, real FastMCP transport,
@@ -8,6 +8,8 @@ tokens signed here and verified by the real verifier) and fake only MCP Gate's s
 from __future__ import annotations
 
 import asyncio
+import base64
+import io
 import json
 import os
 import pathlib
@@ -21,6 +23,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from pypdf import PdfWriter
 from starlette.testclient import TestClient
 
 from src.auth import mcp_gate_hooks as hooks
@@ -173,17 +176,29 @@ def _token(key, *, sub="alice", scope="mcp:tools", client_id="claude", jti="j-1"
 
 
 class FakeGate:
-    """MCP Gate's side of /oauth/policy and /oauth/tool-report."""
+    """MCP Gate's side of /oauth/policy, /oauth/tool-report and /oauth/calls."""
 
     def __init__(self):
         self.approved: set[str] = set()
         self.access: dict | None = None   # None: answer format 1 (no rules)
+        self.quotas: list[dict] | None = None   # None: an MCP Gate older than 1.7
+        self.takes_calls = True           # False: 404 on /oauth/calls (older than 1.7)
+        self.calls: list[dict] = []       # every call reported
         self.down = False
         self.requests: list[tuple[str, dict]] = []
 
     def policy(self, rules=(), tool_scopes=None, unscoped="allow"):
         self.access = {"rules_version": 1, "unscoped_tools": unscoped,
                        "tool_scopes": tool_scopes or {}, "rules": list(rules)}
+
+    def usage(self):
+        """Today's calls per quota and caller, from the reports, counted as MCP Gate does (one caller,
+        "alice", in these tests)."""
+        day = time.time() // 86400 * 86400
+        used = {q["id"]: {"alice": n} for q in self.quotas if q["per_day"]
+                if (n := sum(c["outcome"] not in ("denied", "not_found")
+                             and (q["tools"] == ["*"] or c["tool"] in q["tools"]) for c in self.calls))}
+        return {"day_start": day, "day_end": day + 86400, "used": used}
 
     async def post(self, client, path, form):
         self.requests.append((path, dict(form)))
@@ -193,6 +208,13 @@ class FakeGate:
             tools = json.loads(form["tools"])
             return {"recorded": [{"name": t["name"], "hash": t["hash"], "state": "pending", "new": True}
                                  for t in tools], "invalid": [], "hash_mismatch": []}
+        if path == "/oauth/calls":
+            if not self.takes_calls:
+                request = httpx.Request("POST", ISSUER + path)
+                raise httpx.HTTPStatusError("404", request=request, response=httpx.Response(404, request=request))
+            batch = json.loads(form["calls"])
+            self.calls += batch
+            return {"accepted": len(batch), "duplicates": 0, "unknown": []}
         assert path == "/oauth/policy"
         body = {"format": 2 if self.access else 1, "hash_version": 1, "audience": AUDIENCE,
                 "service_id": "svc", "rules": [], "unchanged": False, "etag": uuid.uuid4().hex,
@@ -200,6 +222,8 @@ class FakeGate:
                 "tools": {"approved": sorted(self.approved), "pending": [], "rejected": []}}
         if self.access:
             body.update(self.access)
+        if self.quotas is not None:
+            body.update(quotas_version=1, quotas=self.quotas, quota_usage=self.usage())
         return body
 
 
@@ -303,7 +327,7 @@ def test_on_lists_only_approved_tools_and_reports_the_rest(monkeypatch, rsa_key,
         c.portal.call(tpm.get_tool_policy().pinning.flush_reports)
         health = c.get("/health").json()["tool_policy"]
     policy_polls = [form for path, form in gate.requests if path == "/oauth/policy"]
-    assert policy_polls and all(form["features"] == "rules1" for form in policy_polls)
+    assert policy_polls and all(form["features"] == "rules1 quotas1" for form in policy_polls)
     reported = [json.loads(form["tools"]) for path, form in gate.requests if path == "/oauth/tool-report"]
     assert [t["name"] for batch in reported for t in batch] == ["pdf_protect"]
     assert health["state"] == "feed" and health["approved_count"] == len(SNAPSHOT_NAMES) - 1
@@ -413,3 +437,181 @@ def test_a_pipeline_step_obeys_the_rules_of_its_tool(monkeypatch, rsa_key, tmp_p
         assert unapproved.endswith("Step 1 of 1 (pdf_watermark): Tool 'pdf_watermark' is not available on this server.")
         # Allowed steps get past the check: the pipeline then asks for its input file.
         assert "Give the pipeline's input" in _error_text(_call(c, bob, "pipeline", steps("pdf_rotate")))
+
+
+# -- call reports and quotas (MCP Gate 1.7) ---------------------------------------------------------
+
+
+def _quota(*tools, per_minute=None, per_day=None):
+    return {"id": "q-" + "-".join(tools), "subject": {"kind": "user", "id": "alice"}, "tools": list(tools),
+            "per_minute": per_minute, "per_day": per_day}
+
+
+def _pdf(pages=1) -> str:
+    writer, out = PdfWriter(), io.BytesIO()
+    for _ in range(pages):
+        writer.add_blank_page(200, 300)
+    writer.write(out)
+    return base64.b64encode(out.getvalue()).decode()
+
+
+ROTATE = {"tool": "pdf_rotate", "args": {"degrees": 90}}
+BAD_ROTATE = {"tool": "pdf_rotate", "args": {"degrees": 90, "pages": "9"}}   # the file has one page
+SPLIT = {"tool": "pdf_split", "args": {}}
+
+
+def _pipeline(c, token, *steps, **kwargs):
+    return _call(c, token, "pipeline", {"steps": list(steps), "file_content": _pdf(), "file_name": "a.pdf",
+                                        **kwargs})
+
+
+def _ok(r) -> bool:
+    return r.status_code == 200 and not r.json()["result"].get("isError")
+
+
+def _sync(c):
+    """What the background tasks do: report the calls, then poll the policy with its usage."""
+    tp = tpm.get_tool_policy()
+    c.portal.call(tp.audit.flush)
+    c.portal.call(tp.pinning.poll_policy)
+
+
+def _gate_app(monkeypatch, rsa_key, tmp_path, *quotas):
+    gate = FakeGate()
+    app = _build_app(monkeypatch, rsa_key, gate, tmp_path)
+    gate.approved = set(_hashes().values())
+    gate.quotas = list(quotas)
+    return gate, app
+
+
+def test_calls_are_reported_without_arguments_or_results(monkeypatch, rsa_key, tmp_path):
+    """TC-TPOL-017: MCP Gate gets each call's tool, token id, outcome and duration, and nothing of its
+    arguments; a call refused by the policy and one stopped by the step-up gate are reported as denied."""
+    gate, app = _gate_app(monkeypatch, rsa_key, tmp_path)
+    gate.approved = {h for n, h in _hashes().items() if n != "pdf_protect"}
+    gate.policy(tool_scopes={"pdf_split": {"any_of": ["morphyard:admin"], "challenge": "morphyard:admin"}})
+    with TestClient(app, base_url=BASE_URL) as c:
+        token = _token(rsa_key, jti="j-42")
+        assert _ok(_call(c, token, "pdf_rotate", {"file_content": _pdf(), "file_name": "secret-name.pdf",
+                                                  "degrees": 90}))
+        _call(c, token, "pdf_protect", {"user_password": "hunter2"})
+        assert _call(c, token, "pdf_split").status_code == 403
+        _sync(c)
+    assert [(x["tool"], x["outcome"], x.get("reason")) for x in gate.calls] == [
+        ("pdf_rotate", "ok", None), ("pdf_protect", "denied", "not_approved"),
+        ("pdf_split", "denied", "missing_scope")]
+    assert all(x["jti"] == "j-42" and x["duration_ms"] >= 0 for x in gate.calls)
+    assert all(set(x) <= {"call_id", "jti", "tool", "outcome", "reason", "started_at", "duration_ms"}
+               for x in gate.calls)
+    assert "secret-name" not in str(gate.calls) and "hunter2" not in str(gate.requests)
+
+
+def test_waiting_calls_are_reported_at_shutdown(monkeypatch, rsa_key, tmp_path):
+    """TC-TPOL-018: a call made just before the server stops still reaches MCP Gate."""
+    gate, app = _gate_app(monkeypatch, rsa_key, tmp_path)
+    with TestClient(app, base_url=BASE_URL) as c:
+        assert _ok(_call(c, _token(rsa_key), "list_supported_conversions"))
+    assert [x["tool"] for x in gate.calls] == ["list_supported_conversions"]
+
+
+def test_a_quota_refuses_the_call_over_it(monkeypatch, rsa_key, tmp_path):
+    """TC-TPOL-019: the call over a per-minute quota is refused, says when to retry and is reported as
+    quota_exceeded; another user and another tool are not affected."""
+    gate, app = _gate_app(monkeypatch, rsa_key, tmp_path, _quota("list_supported_conversions", per_minute=2))
+    with TestClient(app, base_url=BASE_URL) as c:
+        alice = _token(rsa_key)
+        call = lambda token: _call(c, token, "list_supported_conversions")  # noqa: E731
+        assert _ok(call(alice)) and _ok(call(alice))
+        assert "2 calls per minute. Try again in" in _error_text(call(alice))
+        assert _ok(call(_token(rsa_key, sub="bob")))
+        assert _ok(_pipeline(c, alice, ROTATE))
+        assert c.get("/health").json()["tool_policy"]["quota_count"] == 1
+        _sync(c)
+    assert [(x["outcome"], x.get("reason")) for x in gate.calls if x["tool"] == "list_supported_conversions"] == [
+        ("ok", None), ("ok", None), ("denied", "quota_exceeded"), ("ok", None)]
+
+
+def test_a_pipeline_step_uses_the_quota_of_its_tool(monkeypatch, rsa_key, tmp_path):
+    """TC-TPOL-020: steps and direct calls share a tool's quota, both ways, and the refusal names the step."""
+    gate, app = _gate_app(monkeypatch, rsa_key, tmp_path, _quota("pdf_rotate", per_minute=2))
+    rotate = {"file_content": _pdf(), "file_name": "a.pdf", "degrees": 90}
+    with TestClient(app, base_url=BASE_URL) as c:
+        alice = _token(rsa_key)
+        assert _ok(_call(c, alice, "pdf_rotate", rotate))
+        assert _ok(_pipeline(c, alice, ROTATE))
+        refused = _error_text(_pipeline(c, alice, SPLIT, ROTATE))
+        assert "Step 2 of 2 (pdf_rotate): Quota reached for tool 'pdf_rotate': 2 calls per minute" in refused
+        assert "Quota reached" in _error_text(_call(c, alice, "pdf_rotate", rotate))
+
+
+@pytest.mark.parametrize("window", ["per_minute", "per_day"])
+def test_a_refused_pipeline_counts_none_of_its_steps(monkeypatch, rsa_key, tmp_path, window):
+    """TC-TPOL-021: a pipeline with more steps than the quota has room for runs nothing and uses up
+    nothing: the whole quota is still there afterwards."""
+    gate, app = _gate_app(monkeypatch, rsa_key, tmp_path, _quota("pdf_rotate", **{window: 2}))
+    with TestClient(app, base_url=BASE_URL) as c:
+        alice = _token(rsa_key)
+        assert "Step 3 of 3 (pdf_rotate): Quota reached" in _error_text(
+            _pipeline(c, alice, ROTATE, ROTATE, ROTATE))
+        assert _ok(_pipeline(c, alice, ROTATE, ROTATE))
+        assert "Quota reached" in _error_text(_pipeline(c, alice, ROTATE))
+        _sync(c)
+    assert [(x["tool"], x["outcome"], x.get("reason")) for x in gate.calls] == [
+        ("pipeline", "denied", "quota_exceeded"),
+        ("pdf_rotate", "ok", None), ("pdf_rotate", "ok", None), ("pipeline", "ok", None),
+        ("pipeline", "denied", "quota_exceeded")]
+
+
+def test_a_step_that_never_ran_is_given_back(monkeypatch, rsa_key, tmp_path):
+    """TC-TPOL-022: step 1 fails, so step 2 never runs: MCP Gate hears of step 1 only (error), and after
+    the next poll the daily quota has lost one call, not two."""
+    gate, app = _gate_app(monkeypatch, rsa_key, tmp_path, _quota("pdf_rotate", per_day=3))
+    with TestClient(app, base_url=BASE_URL) as c:
+        alice = _token(rsa_key)
+        assert "Step 1 of 2 (pdf_rotate) failed" in _error_text(_pipeline(c, alice, BAD_ROTATE, ROTATE))
+        assert [(x["tool"], x["outcome"]) for x in tpm.get_tool_policy().audit._queue] == [
+            ("pdf_rotate", "error"), ("pipeline", "error")]
+        _sync(c)
+        assert _ok(_pipeline(c, alice, ROTATE, ROTATE))
+        assert "3 calls per day" in _error_text(_pipeline(c, alice, ROTATE))
+
+
+def test_a_daily_quota_counts_a_reported_call_once(monkeypatch, rsa_key, tmp_path):
+    """TC-TPOL-023: after MCP Gate has counted the pipeline and its steps, this server stops counting them
+    itself: each quota has exactly the calls left that were not made."""
+    gate, app = _gate_app(monkeypatch, rsa_key, tmp_path, _quota("pipeline", per_day=2), _quota("*", per_day=7))
+    with TestClient(app, base_url=BASE_URL) as c:
+        alice = _token(rsa_key)
+        assert _ok(_pipeline(c, alice, ROTATE, ROTATE))   # 3 calls: the pipeline and its two steps
+        _sync(c)
+        assert _ok(_pipeline(c, alice, ROTATE, ROTATE))
+        assert "2 calls per day" in _error_text(_pipeline(c, alice, ROTATE))
+        assert _ok(_call(c, alice, "list_supported_conversions"))
+        assert "7 calls per day" in _error_text(_call(c, alice, "list_supported_conversions"))
+
+
+def test_an_input_error_uses_no_step_quota(monkeypatch, rsa_key, tmp_path):
+    """TC-TPOL-024: a pipeline refused for its input, or because the caller has too many jobs, counts no step."""
+    from src.domain import jobs
+    gate, app = _gate_app(monkeypatch, rsa_key, tmp_path, _quota("pdf_rotate", per_day=1))
+    with TestClient(app, base_url=BASE_URL) as c:
+        alice = _token(rsa_key)
+        assert "Give the pipeline's input" in _error_text(_call(c, alice, "pipeline", {"steps": [ROTATE]}))
+        busy = jobs.JobsSettings(max_per_owner=0)
+        monkeypatch.setattr(jobs.get_jobs(), "settings", busy)
+        assert "queued or running" in _error_text(_pipeline(c, alice, ROTATE))
+        monkeypatch.setattr(jobs.get_jobs(), "settings", jobs.JobsSettings())
+        _sync(c)
+        assert _ok(_pipeline(c, alice, ROTATE))
+
+
+def test_an_mcp_gate_older_than_1_7_disturbs_no_call(monkeypatch, rsa_key, tmp_path):
+    """TC-TPOL-025: no quotas in the feed and 404 on /oauth/calls: tools and pipelines work as before."""
+    gate, app = _gate_app(monkeypatch, rsa_key, tmp_path)
+    gate.quotas, gate.takes_calls = None, False
+    with TestClient(app, base_url=BASE_URL) as c:
+        alice = _token(rsa_key)
+        for _ in range(3):
+            assert _ok(_pipeline(c, alice, ROTATE))
+            _sync(c)
+        assert c.get("/health").json()["tool_policy"]["state"] == "feed"

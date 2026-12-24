@@ -1,4 +1,4 @@
-"""MCP Gate tool approvals and tool access rules on Morphyard's tools (opt-in, off by default).
+"""MCP Gate tool approvals, access rules, quotas and call reports on Morphyard's tools (opt-in, off by default).
 
 With ``auth.tool_policy.enabled`` (``MORPHYARD_TOOL_POLICY_ENABLED=true``) Morphyard runs MCP Gate's own
 server-side middleware:
@@ -6,34 +6,40 @@ server-side middleware:
 * ``MCPGateToolPinning`` (a FastMCP middleware) lists and runs only the tool definitions an admin approved
   in the MCP Gate console, reports new or changed ones so they wait there as pending, and applies the
   server's access rules to each token: a tool denied to the caller is hidden and refused like an unknown
-  tool; a tool that needs a scope the token lacks is listed and its call refused naming the scope.
+  tool; a tool that needs a scope the token lacks is listed and its call refused naming the scope. It
+  also refuses a call over one of the server's quotas (MCP Gate 1.7).
+* ``MCPGateToolAudit`` (a FastMCP middleware, outside the one above) reports every tool call to MCP Gate
+  in the background: tool, token id, outcome, start and duration, never arguments or results. MCP Gate's
+  daily quota counts come from these reports.
 * ``MCPGateScopeGate`` (an ASGI middleware in front of FastMCP) answers that last case with HTTP 403
   ``insufficient_scope`` so a client that supports step-up asks the user for the scope and retries.
 
-Both come from ``src/auth/mcp_gate_hooks.py``, an unmodified copy of MCP Gate's
+All three come from ``src/auth/mcp_gate_hooks.py``, an unmodified copy of MCP Gate's
 ``examples/mcp_gate_hooks.py`` (see ``HOOKS_SOURCE``). Its tests reproduce MCP Gate's golden vectors
 (``tests/fixtures/mcp_gate/``), so the hashes and verdicts here are exactly MCP Gate's. To update it,
 copy the newer file and both fixtures from MCP Gate and run the tests.
 
-The policy feed (``POST <issuer>/oauth/policy``) and tool reports take the same resource-server client
+The policy feed (``POST <issuer>/oauth/policy``) and the reports take the same resource-server client
 as the revocation feed, so its credentials are ``auth.revocation.client_id`` / ``client_secret`` whether
 or not the revocation feed itself is enabled. The last policy received is cached in
 ``<files.data_dir>/mcp_gate_policy.json`` (mode 600), so a restart while MCP Gate is down keeps it.
 ``fail_mode`` decides what happens before any policy was received: ``closed`` (default, as MCP Gate
 recommends) hides every tool, ``open`` lists and runs every tool until the first answer.
 
-A pipeline runs other tools as steps; each step is checked as if its tool were called directly, so a
-rule on a tool cannot be bypassed through ``pipeline``.
+A pipeline runs other tools as steps; each step is checked, counted against the quotas and reported as if
+its tool were called directly, so neither a rule nor a quota can be bypassed through ``pipeline``.
 """
 
 from __future__ import annotations
 
+import copy
 import os
+import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Optional
+from typing import Any, Iterable, Iterator, Mapping, Optional
 
 import httpx
-from fastmcp.exceptions import ToolError
 from starlette.middleware import Middleware
 
 from src.auth import mcp_gate_hooks as hooks
@@ -41,7 +47,7 @@ from src.log import get_logger
 
 logger = get_logger("auth")
 
-HOOKS_SOURCE = "xianhong1208/MCP_Gate examples/mcp_gate_hooks.py at a02af22 (MCP Gate 1.6 development)"
+HOOKS_SOURCE = "xianhong1208/MCP_Gate examples/mcp_gate_hooks.py at e849cb3 (MCP Gate 1.7 development)"
 CACHE_FILE_NAME = "mcp_gate_policy.json"
 FAIL_OPEN = "open"
 FAIL_CLOSED = "closed"
@@ -49,7 +55,7 @@ REQUEST_TIMEOUT_SEC = 10.0
 
 
 class PolicyFeedClient:
-    """The part of ``MCPGateVerifier`` that ``MCPGateToolPinning`` uses: MCP Gate's URL, this server's
+    """The part of ``MCPGateVerifier`` that the middleware uses: MCP Gate's URL, this server's
     audience and an authenticated form POST with the resource-server client.
 
     Morphyard keeps its own token verifier and revocation poller (``src/auth/revocation.py``), so it
@@ -77,8 +83,41 @@ class PolicyFeedClient:
             await self._http.aclose()
 
 
+class StepCalls:
+    """The steps of one accepted pipeline: each is already counted against the quotas, and reported to MCP
+    Gate as a call of its own tool once it ran."""
+
+    def __init__(self, audit: hooks.MCPGateToolAudit, claims: Optional[Mapping[str, Any]],
+                 names: list[str], counted: list):
+        self._audit = audit
+        self._claims = claims
+        self._names = names
+        self._not_run = dict(enumerate(counted, start=1))
+
+    @contextmanager
+    def step(self, number: int) -> Iterator[None]:
+        """Around the run of step ``number`` (1-based)."""
+        counted = self._not_run.pop(number, None)
+        started, clock = time.time(), time.perf_counter()
+        outcome, reason = "ok", None
+        try:
+            yield
+        except BaseException as e:
+            outcome, reason = hooks._call_outcome(e)
+            raise
+        finally:
+            self._audit.record(self._claims, self._names[number - 1], outcome, reason, started_at=started,
+                               duration_ms=round((time.perf_counter() - clock) * 1000), counted=counted)
+
+    def close(self) -> None:
+        """No more steps will run. A step that never ran is not a call: ``ToolQuotas`` takes a "reported"
+        call out of this process's daily count at the next poll, and MCP Gate never hears of this one."""
+        while self._not_run:
+            self._not_run.popitem()[1].state = "reported"
+
+
 class ToolPolicy:
-    """The pinning middleware, its feed client, and the ASGI step-up gate for one FastMCP server."""
+    """The audit and pinning middleware, their client, and the ASGI step-up gate for one FastMCP server."""
 
     def __init__(self, *, feed: PolicyFeedClient, cache_file: str, fail_mode: str,
                  poll_interval: float):
@@ -87,13 +126,16 @@ class ToolPolicy:
         self.pinning = hooks.MCPGateToolPinning(
             feed, cache_file=cache_file, fail_open=fail_mode == FAIL_OPEN,
             poll_interval=poll_interval)
+        self.audit = hooks.MCPGateToolAudit(feed)
         self.server: Any = None
 
     def install(self, mcp) -> list[Middleware]:
-        """Add the pinning middleware to ``mcp``; returns the ASGI middleware for ``mcp.http_app``."""
+        """Add the audit and pinning middleware to ``mcp``; returns the ASGI middleware for ``mcp.http_app``."""
         self.server = mcp
+        mcp.add_middleware(self.audit)  # first: it also reports the calls the pinning middleware refuses
         mcp.add_middleware(self.pinning)
-        return [Middleware(hooks.MCPGateScopeGate, pinning=self.pinning, server=mcp)]
+        return [Middleware(hooks.MCPGateScopeGate, pinning=self.pinning, server=mcp,
+                           audit=self.audit)]
 
     async def check_steps(self, tool_names: Iterable[str]) -> None:
         """Refuse a pipeline whose steps the caller could not call directly (ToolError naming the step).
@@ -112,14 +154,48 @@ class ToolPolicy:
             if digest is None or not pinning.is_allowed(digest):
                 logger.warning(f"Refused a pipeline step: tool {name!r} is not approved in MCP Gate "
                                f"({pinning.state})")
-                raise ToolError(f"{label}: {hooks.NOT_AVAILABLE.format(name=name)}")
+                raise hooks._refused(f"{label}: {hooks.NOT_AVAILABLE.format(name=name)}",
+                                     "denied", "not_approved")
             verdict = pinning.access(name, claims)
             if verdict["decision"] == hooks.ACCESS_HIDDEN:
                 logger.warning(f"Refused a pipeline step: tool {name!r} for client "
                                f"{(claims or {}).get('client_id')}: {verdict['reason']}")
-                raise ToolError(f"{label}: {hooks.NOT_AVAILABLE.format(name=name)}")
+                raise hooks._refused(f"{label}: {hooks.NOT_AVAILABLE.format(name=name)}",
+                                     "denied", verdict["reason"])
             if verdict["decision"] == hooks.ACCESS_NEEDS_SCOPE:
-                raise ToolError(f"{label}: {hooks.scope_refusal(name, verdict['challenge'], claims)}")
+                raise hooks._refused(f"{label}: {hooks.scope_refusal(name, verdict['challenge'], claims)}",
+                                     "denied", verdict["reason"])
+
+    def count_steps(self, tool_names: Iterable[str]) -> StepCalls:
+        """Count every step against the caller's quotas, or refuse the pipeline and count none of them
+        (ToolError naming the first step without room)."""
+        names = list(tool_names)
+        claims = self.pinning._token_claims()
+        quotas = (self.pinning._policy or {}).get("quotas") or []
+        counted = [hooks._CountedCall() for _ in names]
+        if quotas:
+            # take() counts one call at a time, so all steps are tried on a copy first. Nothing here
+            # awaits: no other call can use up the room in between.
+            trial = copy.deepcopy(self.pinning.quotas)
+            for number, name in enumerate(names, start=1):
+                full = self._take(trial, quotas, claims, name, hooks._CountedCall())
+                if full is not None:
+                    logger.info(f"Refused a pipeline step for client {(claims or {}).get('client_id')}: {full}")
+                    raise hooks._refused(f"Step {number} of {len(names)} ({name}): {full}",
+                                         "denied", "quota_exceeded")
+            for name, call in zip(names, counted):
+                self._take(self.pinning.quotas, quotas, claims, name, call)
+        return StepCalls(self.audit, claims, names, counted)
+
+    @staticmethod
+    def _take(counter: hooks.ToolQuotas, quotas: list, claims: Optional[Mapping[str, Any]], name: str,
+              call: hooks._CountedCall) -> Optional[str]:
+        """``take()`` for a step: its counts belong to ``call``, not to the pipeline call being answered."""
+        current = hooks._current_call.set(call)
+        try:
+            return counter.take(quotas, claims or {}, name)
+        finally:
+            hooks._current_call.reset(current)
 
     def status(self) -> dict[str, Any]:
         """Health view: where the policy comes from and how much of it there is (no names, no hashes)."""
@@ -139,10 +215,12 @@ class ToolPolicy:
             "access_rules": access is not None,
             "rule_count": len(access["rules"]) if access else 0,
             "scoped_tool_count": len(access["tool_scopes"]) if access else 0,
+            "quota_count": len(policy["quotas"]) if policy else 0,
         }
 
     async def close(self) -> None:
         await self.pinning.close()
+        await self.audit.close()  # sends the calls still waiting
         await self.feed.aclose()
 
 
@@ -208,6 +286,13 @@ async def check_pipeline_steps(tool_names: Iterable[str]) -> None:
     tp = _tool_policy
     if tp is not None:
         await tp.check_steps(tool_names)
+
+
+def count_pipeline_steps(tool_names: Iterable[str]) -> Optional[StepCalls]:
+    """Count the steps of a pipeline about to run against the caller's quotas (None while the tool
+    policy is off)."""
+    tp = _tool_policy
+    return tp.count_steps(tool_names) if tp is not None else None
 
 
 def tool_policy_status() -> dict[str, Any]:
