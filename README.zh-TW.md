@@ -151,6 +151,8 @@ uv run python scripts/mcp_smoke.py
 
   `/app/data` volume 讓暫存檔案與下載連結的簽章金鑰在重建容器後仍然保留。想自己 build，在 checkout 裡執行 `docker build -t morphyard .`。
 
+  1.5.0 之後的版本，容器裡的伺服器改用一般使用者 `morphyard`（uid 10001）執行，不再是 root。1.5.0 留下的 volume 可以直接沿用，啟動時會自動把檔案改為該使用者所有。bind mount、`--user` 與 Kubernetes 的用法見 [Docker 使用者](docs/configuration.zh-TW.md#docker-使用者)。
+
 - **直接在主機上**以 `uv run python main.py` 執行，如快速開始所示。
 
 不論哪一種，`MORPHYARD_BASE_URL` 都必須是 client 實際使用的位址，因為 token 的 audience 由它推導。所有設定，以及如何開啟 revocation feed，見 [docs/configuration.zh-TW.md](docs/configuration.zh-TW.md)。

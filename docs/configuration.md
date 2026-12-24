@@ -149,6 +149,16 @@ r3 = await client.call_tool("pdf_compress", {"file_id": "<file_id from r2>"})
 - A `file_id` works only for the person whose call produced it, until it expires. An id that is unknown, expired or someone else's gets the same answer, so it never tells whether a file exists. With authentication off, everyone is the same person (`anonymous`).
 - `file_name` / `mime_type` may still be given with a `file_id`; otherwise the stored name and type are used. The usual 50 MB input limit applies.
 
+## Docker user
+
+After 1.5.0 the server in the Docker image runs as the user `morphyard` (uid and gid 10001). The container still starts as root, only to give the data folder (`MORPHYARD_DATA_DIR`, `/app/data` by default) and `/app/logs` to that user.
+
+- **Existing volumes** need nothing: files written by the root server of 1.5.0 change owner at the first start. Going back to 1.5.0 works too.
+- **A bind mount** (`-v ./data:/app/data`) changes owner on the host as well. Use a folder that holds nothing else.
+- **Files you mount**, such as your own `config.yaml`, must be readable by uid 10001. A file with mode 600 that belongs to root is not.
+- **Without root at all**: `docker run --user 10001:10001`, also with `--cap-drop ALL`; in Kubernetes `runAsNonRoot: true`, `runAsUser: 10001`, `fsGroup: 10001`. The owner of existing files is then not changed, so start once without `--user` on a volume from 1.5.0.
+- **`--cap-drop ALL` without `--user`** does not start: changing the owner and the user needs those capabilities.
+
 ## URL inputs
 
 Every tool that takes a file also takes `url`: an http or https address Morphyard downloads the file from (and `pdf_merge` items take `{url}`). The name comes from the server's `Content-Disposition`, else the last part of the URL path, unless `file_name` is given; the format is detected as for any input. The usual input limit (`MAX_INPUT_MB`) applies.

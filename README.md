@@ -151,6 +151,8 @@ uv run python scripts/mcp_smoke.py
 
   The `/app/data` volume keeps stored files and the download-link signing key across container re-creates. To build the image yourself, run `docker build -t morphyard .` in a checkout.
 
+  After 1.5.0 the server in the container runs as the user `morphyard` (uid 10001) instead of root. A volume from 1.5.0 keeps working: its files are given to that user at start. See [Docker user](docs/configuration.md#docker-user) for bind mounts, `--user` and Kubernetes.
+
 - **Directly on the host** with `uv run python main.py`, as in the quick start.
 
 Either way, `MORPHYARD_BASE_URL` must be the address clients use, because the token audience is derived from it. Every setting, and how to turn on the revocation feed, is in [docs/configuration.md](docs/configuration.md).

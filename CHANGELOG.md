@@ -6,6 +6,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- The server in the Docker image runs as the user `morphyard` (uid 10001) instead of root. Existing volumes keep working: at start the container gives the data folder and `/app/logs` to that user. **Check before updating:** a file you mount yourself (such as `config.yaml`) must be readable by uid 10001; a bind-mounted data folder changes owner on the host; `--cap-drop ALL` now needs `--user 10001:10001`. See docs/configuration.md, "Docker user".
+
 ### Added
 - With `MORPHYARD_TOOL_POLICY_ENABLED=true` (still off by default) and MCP Gate 1.7, Morphyard enforces the quotas set in MCP Gate and reports every tool call to it: tool, token id, outcome, start time and duration, never arguments, file names or results. Each `pipeline` step counts and is reported as a call of its own tool, so a quota cannot be bypassed through `pipeline`; a pipeline without room for all its steps is refused before it starts. With an older MCP Gate nothing changes. `GET /health` shows `tool_policy.quota_count`. **If the tool policy is already on, these reports start with this update.**
 
