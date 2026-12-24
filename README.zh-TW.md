@@ -58,6 +58,7 @@ LINK  https://morphyard.example/files/f_o2UZNq6ujcit_LQkGJ6Rcg/report.pdf?exp=�
 
 ## 主要特色
 
+- **給人使用的網頁。** 用瀏覽器開啟伺服器的網址：拖入檔案、選工具，再下載結果，或直接交給下一個工具處理。有英文與繁體中文，透過 MCP Gate 登入，核准與配額和 MCP 呼叫相同。目前有轉檔、合併、壓縮。見[網頁應用程式](docs/configuration.zh-TW.md#網頁應用程式)。
 - **所有工具，一套契約。** `convert_document`、`extract_text`、`inspect_document`、`list_supported_conversions`、`pdf_extract_pages`、`pdf_split`、`pdf_rotate`、`pdf_protect`、`pdf_unlock`、`pdf_compress`、`pdf_metadata`、`pdf_strip_metadata`，以及頁面工具 `pdf_merge`、`pdf_delete_pages`、`pdf_reorder_pages`、`pdf_watermark`、`pdf_page_numbers`、`pdf_to_images`、`images_to_pdf`，另有處理較久轉換的 `job_status`、`job_cancel` 與 `job_list`，先把檔案放上伺服器的 `store_file` / `create_upload`，以及依序執行多個工具的 `pipeline`。每個單檔工具都接收同一組 `file_content` / `file_name` / `mime_type` 參數，因此會把上傳檔案以 base64 注入的 host 對它們都適用，也可以改給先前結果的 `file_id`，或是下載檔案用的 `url`；`pdf_merge` 與 `images_to_pdf` 則接收 `files`：一個 `{file_content, file_name}`、`{file_id}` 或 `{url}` 的清單。
 - **PDF 頁面工具。** 依序合併多個 PDF，每個檔案一個書籤；刪除頁面；重排頁序（每頁都必須列出一次，不會不小心遺失頁面）；加上文字或圖片浮水印（置中、對角線或平鋪，可設透明度、顏色與角度）；加上頁碼（`{page} / {total}`）、頁首與頁尾。浮水印與頁碼依讀者看到的方向擺正，頁面大小不一或有旋轉的頁面也一樣；中文以內嵌字型繪製。
 - **PDF 壓縮、密碼與中繼資料。** `pdf_compress` 縮小 PDF（無損重整，或在 `balanced` / `small` 等級把圖片降解析度並重新編碼），並回報前後大小；`pdf_protect` 以 AES-256 設定開啟密碼，以及／或由擁有者密碼保護的權限（列印、複製、修改、註解、填寫表單）；`pdf_unlock` 憑密碼移除它們；`pdf_metadata` 回報 Info、XMP、加密、腳本與附件；`pdf_strip_metadata` 移除它們。
@@ -107,7 +108,7 @@ cp .env.example .env          # defaults already point at http://localhost:4568
 uv run python main.py
 ```
 
-啟動日誌會列出可用的引擎。開啟 `http://localhost:5055/` 查看首頁，`http://localhost:5055/docs` 查看 REST API。
+啟動日誌會列出可用的引擎。開啟 `http://localhost:5055/` 使用網頁應用程式，`http://localhost:5055/docs` 查看 REST API。
 
 ### 3. 連接 client
 
@@ -185,6 +186,8 @@ Pandoc(GPL-2.0-or-later)、Poppler 工具(GPL)、Tesseract(Apache-2.0)與 Noto C
 繪製文字,並內嵌 DejaVu Sans(Bitstream Vera 授權)與 Droid Sans Fallback(Apache-2.0)的子集,
 兩者都允許內嵌。用於 PDF 壓縮、加密與中繼資料的 Python 函式庫 pikepdf(MPL-2.0)
 內含 qpdf(Apache-2.0)。
+
+網頁應用程式的建置結果包含 React（MIT）與字型 Overpass（SIL OFL 1.1），授權全文可在伺服器的 `/licences.txt` 查看。
 
 Docker image 裡的引擎與字型都是 Debian 套件，授權全文在 `/usr/share/doc/<套件>/copyright`，原始碼可從
 [Debian](https://www.debian.org/distrib/packages) 取得（[舊版本](https://snapshot.debian.org/)）。

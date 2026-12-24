@@ -1,0 +1,164 @@
+{
+  "tagline": "轉檔、合併、壓縮文件",
+  "all_tools": "全部工具",
+  "other_language": "English",
+  "sign_out": "登出",
+  "about": "讓 AI 助理使用",
+  "licences": "授權條款",
+  "loading": "載入中…",
+  "try_again": "再試一次",
+  "server_says": "伺服器的說明（英文）",
+  "start": {
+    "title": "檔案從這裡出發",
+    "drop": "把檔案拖到這裡",
+    "limit": "或點一下選擇檔案，單檔上限 {mb} MB。",
+    "kept": "檔案會在 {minutes} 分鐘後從伺服器刪除。"
+  },
+  "files": {
+    "title": "{count} 個檔案",
+    "add": "加入檔案",
+    "clear": "重新開始",
+    "remove": "移除 {name}",
+    "up": "把 {name} 往上移",
+    "down": "把 {name} 往下移",
+    "uploading": "正在上傳 {name}",
+    "unknown_format": "無法辨識格式",
+    "download": "下載 {name}"
+  },
+  "trip": {
+    "label": "目前的步驟",
+    "origin": "原始檔案",
+    "next": "下一站",
+    "smaller": "縮小了 {percent}%"
+  },
+  "map": {
+    "label": "工具",
+    "none": "沒有工具能同時處理這些檔案。請移除一部分，或重新開始。",
+    "none_one": "這裡沒有能處理這種檔案的工具。",
+    "not_allowed": "你還不能使用任何工具。請 MCP Gate 管理員核准 Morphyard 的工具。"
+  },
+  "lines": {
+    "convert": "轉檔",
+    "pages": "頁面",
+    "finish": "完稿",
+    "protect": "保護與資訊"
+  },
+  "tools": {
+    "convert": {
+      "name": "轉檔",
+      "about": "換成另一種格式",
+      "target": "轉成",
+      "keep_layout": "無法保留版面時就不要轉"
+    },
+    "merge": {
+      "name": "合併",
+      "about": "多份 PDF 接成一份",
+      "order": "由上到下依序合併。",
+      "bookmarks": "每份檔案加上書籤"
+    },
+    "compress": {
+      "name": "壓縮",
+      "about": "縮小 PDF 檔案",
+      "level": "程度",
+      "lossless": "畫質不變",
+      "lossless_about": "頁面看起來完全相同，縮小幅度最少。",
+      "balanced": "平衡",
+      "balanced_about": "圖片降到 150 DPI，適合用電子郵件寄送。",
+      "small": "檔案最小",
+      "small_about": "圖片降到 96 DPI，看得出比較模糊。"
+    }
+  },
+  "options": {
+    "name": "檔名",
+    "name_default": "留空會自動命名",
+    "none": "這個工具不需要設定。"
+  },
+  "formats": {
+    "documents": "文件",
+    "sheets": "試算表",
+    "slides": "簡報",
+    "images": "圖片",
+    "text": "純文字與標記",
+    "other": "其他"
+  },
+  "run": {
+    "back": "選其他工具",
+    "cancel": "取消",
+    "sending": "準備開始…",
+    "queued": "等待其他轉檔完成，目前排在第 {place} 位",
+    "running": "處理中，已經 {seconds} 秒"
+  },
+  "obstacles": {
+    "no_file": "請先加入至少 {count} 個檔案。",
+    "no_file_one": "請先加入檔案。",
+    "too_few": "這個工具至少需要 {count} 個檔案，請再加入檔案。",
+    "too_many": "這個工具一次最多處理 {count} 個檔案，請移除一部分。",
+    "too_many_one": "這個工具一次只能處理一個檔案，請移除其他檔案。",
+    "wrong_format": "這個工具不能處理 {name}。",
+    "wrong_format_pdf": "這個工具只處理 PDF，{name} 不是 PDF。請先轉成 PDF。",
+    "needs_scope": "你的帳號還不能執行這個工具，需要 MCP Gate 的 {scope} 權限。"
+  },
+  "notices": {
+    "layout_reflowed": "文字和圖片都保留了，但版面、字型和表格是重新排過的，使用前請先檢查。原檔的圖片可能會集中在文件最後。",
+    "intermediate_format": "轉換時經過另一種格式，樣式細節可能和原檔略有不同。",
+    "already_small": "這份 PDF 已經很精簡，所以保持原樣。"
+  },
+  "sign_in": {
+    "title": "登入 Morphyard",
+    "about": "可以使用哪些工具，由你的 MCP Gate 帳號決定。",
+    "mcp_gate": "用 MCP Gate 登入",
+    "or": "或使用個人存取 token",
+    "only_token": "請在 MCP Gate 為 Morphyard 建立個人存取 token，再貼到這裡。Morphyard 使用 https 網址時，才能直接到 MCP Gate 的頁面登入。",
+    "token": "個人存取 token",
+    "submit": "登入"
+  },
+  "missing": {
+    "title": "這裡沒有頁面",
+    "tool_title": "你目前不能使用這個工具",
+    "tool_about": "它可能還在等 MCP Gate 核准，或你的帳號沒有這個工具的權限。"
+  },
+  "errors": {
+    "unknown": "發生錯誤。",
+    "offline": "連不上伺服器。請檢查網路後再試一次。",
+    "unexpected_answer": "伺服器的回應無法辨識。請重新整理頁面再試一次。",
+    "internal_error": "轉換時發生未預期的錯誤，詳情請看伺服器的日誌。",
+    "conversion_failed": "這個檔案無法轉換，可能已經損壞或有密碼保護。",
+    "unsupported_format": "不支援這種檔案格式。",
+    "no_conversion_path": "用目前的設定，這個檔案無法轉成那種格式。",
+    "operation_refused": "這個工具不能處理這個檔案。",
+    "pdf_password_required": "這份 PDF 有密碼保護。",
+    "pdf_encrypted": "這份 PDF 有加密，工具無法修改。請先解鎖。",
+    "pdf_engine_missing": "伺服器缺少這個工具需要的元件，請通知管理員。",
+    "pdf_owner_password_required": "修改這份 PDF 需要擁有者密碼。",
+    "pdf_too_many_pages": "這份 PDF 的頁數超過這個工具的上限。",
+    "pdf_unreadable": "無法讀取這份 PDF，檔案可能已經損壞。",
+    "pdf_wrong_password": "密碼不正確。",
+    "pdf_invalid_request": "這個工具無法對這份 PDF 執行這項操作。",
+    "invalid_option": "有一項設定不正確。",
+    "invalid_options": "有一項設定不正確。",
+    "invalid_request": "伺服器看不懂這個要求。請重新整理頁面再試一次。",
+    "wrong_file_count": "檔案數量不符合這個工具的要求。",
+    "request_too_large": "送出的資料太大。",
+    "too_large": "這個檔案超過伺服器允許的大小。",
+    "empty": "這是空的檔案。",
+    "storage_full": "目前沒有空間存放更多檔案。請等舊檔案刪除後再試。",
+    "file_not_found": "檔案已經不在伺服器上。請重新開始並再上傳一次。",
+    "job_not_found": "伺服器已經沒有這次處理的紀錄。請再執行一次。",
+    "job_timeout": "轉換時間過長，已經停止。",
+    "too_many_jobs": "你已經有好幾個轉檔正在進行，請等其中一個完成。",
+    "server_busy": "伺服器忙碌中，請稍後再試。",
+    "quota_exceeded": "你使用這個工具的次數已達 MCP Gate 的上限，請稍後再試。",
+    "tool_not_available": "你目前不能使用這個工具。",
+    "tool_needs_scope": "你的帳號還不能執行這個工具。",
+    "web_header_required": "瀏覽器送出的要求不完整。請重新整理頁面再試一次。",
+    "sign_in_required": "請先登入。",
+    "sign_in_off": "這台伺服器不需要登入。請重新整理頁面。",
+    "invalid_token": "這個 token 不能用在 Morphyard。它可能已經過期、被撤銷，或屬於其他服務。",
+    "mcp_gate_unreachable": "連不上 MCP Gate，目前無法登入。請稍後再試。",
+    "sign_in_denied": "MCP Gate 拒絕了這次登入。",
+    "sign_in_expired": "登入逾時，請重新登入。",
+    "sign_in_failed": "登入沒有成功，請重新登入。",
+    "client_not_approved": "MCP Gate 管理員核准「Morphyard web app」之後，大家才能登入。",
+    "mcp_gate_sign_in_unavailable": "這個網址不能使用 MCP Gate 的登入頁面，請改用個人存取 token。"
+  }
+}

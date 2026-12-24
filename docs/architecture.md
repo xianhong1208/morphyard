@@ -42,6 +42,7 @@ src/
 ├── api/router/files.py     GET/HEAD /files/<id>/<name>?exp&sig (signature-only, same 404 for every refusal)
 ├── api/router/uploads.py   PUT /uploads/<id>?exp&max&sig (signature-only, size cap on the stream, owner quota)
 ├── api/router/web.py       /api/web: the web app's endpoints (tools, upload, run, download)
+├── api/router/web_pages.py /, /tools/<tool>, /assets: the web app's pages (static/web, built from frontend/)
 ├── api/router/web_session.py  /api/web/session and /sign-in: signing in and out
 ├── api/web/
 │   ├── caller.py           Who is calling: a session, a bearer token, or a browser id cookie while sign-in is off
@@ -225,6 +226,16 @@ The MCP tools are built from it by `add_operation_tool()`: the tool's parameters
 - **Cancel:** `task.cancel()`; `CliEngine._run_command` kills the engine's process group on cancellation, and the `async with conversion_slot()` releases the slot. Work in a thread (pikepdf, Pillow, pypdf) cannot be interrupted: it finishes in the background and its result is dropped.
 - **Limits:** per owner and in all at submission, `max_sec` with `asyncio.timeout` around the whole job; finished jobs are pruned lazily after `keep_sec` (the file TTL). In memory only: a restart loses jobs.
 
+## Web pages
+
+`frontend/` is a React app built with Vite into `static/web`, which is committed and served by `src/api/router/web_pages.py`; the Docker image needs no Node. CI fails when the committed build is not what the sources build to.
+
+- **One document for every address.** The script shows the page of the address. `/` and `/tools/<tool>` are the app's; `/about` is the service page.
+- **What the server knows is not repeated.** Which tools a person may use, the formats and the limits come from `GET /api/web/tools`. `frontend/src/tools.js` adds the address, the map line and the form of each tool.
+- **The trip** (`frontend/src/trip.js`) holds the files the next tool gets and the steps that led to them. It is a pure function, tested without a browser. It lives in the page's memory: a reload starts over.
+- **Texts** are in `frontend/src/locales/`. The page shows its own words for the server's error and notice codes. Tests check that both languages have the same keys and that every error code in `src/` has a text.
+- **Nothing from other servers.** The Latin font is part of the build, Chinese uses the system's fonts, and the Content-Security-Policy allows this server only, with no inline script or style.
+
 ## Web API
 
 `/api/web` (`src/api/router/web.py`) is what the web app's pages call. It runs the same operations as the MCP tools and shares their store, jobs and limits.
@@ -232,6 +243,7 @@ The MCP tools are built from it by `add_operation_tool()`: the tool's parameters
 - **Caller** (`src/api/web/caller.py`). With sign-in on, the token of the session or of the `Authorization` header goes through the same verifier as `/mcp` and the owner is its `sub`. With it off, the owner is the hash of a random id in an HttpOnly, SameSite=Strict cookie. A request that changes something and carries no bearer token needs the header `X-Morphyard-Web: 1`, which another site cannot send without a CORS preflight.
 - **Sign-in** (`src/api/web/sign_in.py`, `gate_client.py`). The server runs the authorization code flow with PKCE as a confidential client that it registered itself (RFC 7591) and keeps the tokens in memory; the browser holds a random session id. The `state` is tied to the browser with a cookie, which is Lax because MCP Gate's redirect comes from another site. MCP Gate is asked for the authorization page once before the browser is sent there, so an unknown client is registered again and an unapproved one is explained in the app. One renewal runs at a time per session and is shielded from a closed connection, because MCP Gate treats a second use of a refresh token as theft.
 - **Run** (`src/api/web/runs.py`). `POST /api/web/jobs` starts a job and answers once it is accepted (202) or refused. Inside the job, `ToolPolicy.run_call()` passes the run through the two MCP Gate middleware that `tools/call` uses, so there is one set of checks, and the report has the duration and outcome of the whole run. Options and files are checked after the policy; a refused run leaves no job. The result is a `KeptResult`, so `job_status` shows web jobs too.
+- **Notices.** `OpResult.notices` holds codes for what the person should know about a result (`layout_reflowed`, `intermediate_format`, `already_small`). The MCP summary says the same in words written for a model.
 - **Errors** are `{"error": code, "message": ...}`; the pages go by the code. Option values are never repeated in an answer or a log line. An exception that is not a `DomainException` is answered as `internal_error` and its text goes to the log only.
 - **Conversions.** `registry.conversion_targets()` lists what `convert_document` can produce from each format, multi-hop paths included, with one breadth-first walk per format.
 

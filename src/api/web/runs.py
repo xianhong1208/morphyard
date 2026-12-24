@@ -109,7 +109,7 @@ async def _keep(job: Job, result: OpResult) -> KeptResult:
     new = [NewFile(data=f.data, name=f"{f.name}.{f.fmt}", mime=output_mime(f.fmt))
            for f in result.files]
     kept = await asyncio.to_thread(keep_results, runtime.store, runtime.signer, job.owner, new)
-    return KeptResult(summary=result.summary, report=result.report, kept=kept,
+    return KeptResult(summary=result.summary, report=result.report, notices=result.notices, kept=kept,
                       outputs=[(f.fmt, f.name, len(f.data)) for f in result.files])
 
 
@@ -167,7 +167,7 @@ def job_view(job: Job) -> dict[str, Any]:
     if job.state == COMPLETED and isinstance(job.kept, KeptResult):
         kept = job.kept
         view["result"] = {
-            "summary": kept.summary, "report": kept.report,
+            "summary": kept.summary, "report": kept.report, "notices": kept.notices,
             "files": [file_view(k.meta.file_id, k.meta.name, fmt, k.meta.mime, k.meta.size,
                                 k.meta.expires_at)
                       for k, (fmt, _, _) in zip(kept.kept, kept.outputs)],

@@ -28,7 +28,7 @@
 | `MORPHYARD_URL_ALLOW` / `MORPHYARD_URL_DENY` | 空白 | 以逗號分隔的網段（CIDR）與完整主機名稱：允許下載的區網主機，以及一律拒絕的主機（拒絕優先）。 |
 | `MORPHYARD_URL_TIMEOUT_SEC` | `60` | 一次下載（含轉址）的總秒數，最多 600。 |
 | `MORPHYARD_TOOL_POLICY_ENABLED` | `false` | MCP Gate 的 tool 核准、存取規則、配額與呼叫回報。見 [Tool 核准、存取規則與配額](#tool-核准存取規則與配額)。 |
-| `MORPHYARD_WEB_ENABLED` | `true` | 網頁應用程式的 API（`/api/web`）。見[網頁應用程式](#網頁應用程式)。 |
+| `MORPHYARD_WEB_ENABLED` | `true` | 網頁應用程式：頁面和它的 API（`/api/web`）。見[網頁應用程式](#網頁應用程式)。 |
 | `MORPHYARD_WEB_SIGN_IN` | `auto` | `auto`：`AUTH_ENABLED=true` 時，使用網頁要先用 MCP Gate 登入。`off`：使用網頁不需登入。 |
 | `LOG_LEVEL` | `INFO` | 終端機輸出的等級；`logs/` 裡的檔案一律包含 DEBUG，用量由 `config/config.yaml` 的 `logging.max_size`（10 MB）與 `logging.backup_count`（3）限制，更舊的檔案會自動刪除。兩者都不會寫入檔案內容、密碼、文件文字或簽章連結，工具參數只記名稱、格式、數字與長度。 |
 
@@ -284,7 +284,9 @@ Morphyard 以離線方式驗證 MCP Gate 的 token，因此預設情況下，在
 
 ## 網頁應用程式
 
-網頁應用程式預定在 1.6 推出，目前只有它的 API（`/api/web`），還沒有頁面。預設開啟，設定 `MORPHYARD_WEB_ENABLED=false` 可關閉。
+用瀏覽器開啟 Morphyard 的網址：拖入檔案、選工具，再下載結果，或直接交給下一個工具處理。每個工具有自己的網址，例如 `/tools/convert`。頁面有英文與繁體中文，第一次開啟時依瀏覽器的語言顯示。目前轉檔、合併、壓縮有頁面，其他工具會在 1.6 陸續加入。
+
+網頁應用程式預設開啟，設定 `MORPHYARD_WEB_ENABLED=false` 會關閉頁面和它的 API（`/api/web`）。顯示版本與 AI client 說明的服務介紹頁在 `/about`；關閉網頁應用程式時，`/` 也是這一頁。
 
 - **開啟認證時**，使用者用 MCP Gate 登入（見下方）。同一個人在網頁和 `/mcp` 看到的檔案和工作是同一份。
 - **關閉認證時**，連得到伺服器的人都能使用，和 `/mcp` 一樣。每個瀏覽器會得到一個隨機 id，存在 HttpOnly cookie 裡，只看得到自己的檔案和工作。

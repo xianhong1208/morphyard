@@ -78,7 +78,8 @@ async def _compress(call: OpCall) -> OpResult:
         name = f"{source.name}_compressed"
     if r.notes:
         summary += " Note: " + "; ".join(r.notes) + "."
-    return OpResult(summary=summary, files=[OutputFile(r.data, "pdf", name)])
+    return OpResult(summary=summary, files=[OutputFile(r.data, "pdf", name)],
+                    notices=["already_small"] if r.returned_original else [])
 
 
 register(Operation(

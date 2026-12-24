@@ -12,6 +12,19 @@ uv sync                      # 包含 dev 群組：pytest、ruff
 
 轉換引擎是系統套件，見[安裝](../README.zh-TW.md#安裝)。沒有引擎時單元測試仍會通過（引擎都是 mock），但 `sweep_routes.py` 會跳過缺少的引擎負責的路線。
 
+### 網頁應用程式
+
+頁面在 `frontend/`（需要 Node 24 以上）。`npm run dev` 會即時更新頁面，並把 `/api` 轉給 `MORPHYARD_BACKEND` 指定的 Morphyard（預設 `http://127.0.0.1:5055`）：
+
+```bash
+cd frontend
+npm ci
+npm run dev
+npm run lint && npm test && npm run build
+```
+
+伺服器提供的是已提交的建置結果 `static/web`：每次修改 `frontend/` 都要一起提交。
+
 ## 測試
 
 ```bash
@@ -29,7 +42,7 @@ AUTH_ENABLED=false SERVER_PORT=5056 MORPHYARD_BASE_URL=http://127.0.0.1:5056 MOR
 
 三層各自回答不同的問題 —— 邏輯對不對、引擎是否真的產出有效檔案、client 是否真的能使用這些工具 —— 而每一層都抓到過其他層抓不到的 bug，詳見 [docs/architecture.md](architecture.md#testing)。
 
-CI（`.github/workflows/ci.yml`）在每次 push 與對 `dev`、`main` 的 pull request 時跑這三層：先在 runner 上跑 ruff 與 pytest，再 build Docker image，並在容器內以伺服器的使用者跑 `sweep_routes.py --strict`（被跳過的路線也算失敗）與 `mcp_smoke.py`，所以檢查到的引擎與字型就是實際出貨的那一套，也會確認 root 伺服器留下的資料 volume 仍可使用。要自己執行 image 檢查：`docker build -t morphyard:ci . && bash scripts/docker_smoke.sh morphyard:ci`。
+CI（`.github/workflows/ci.yml`）在每次 push 與對 `dev`、`main` 的 pull request 時跑這三層：先在 runner 上跑 ruff 與 pytest，以及網頁應用程式的 lint、測試與建置，再 build Docker image，並在容器內以伺服器的使用者跑 `sweep_routes.py --strict`（被跳過的路線也算失敗）與 `mcp_smoke.py`，所以檢查到的引擎與字型就是實際出貨的那一套，也會確認 root 伺服器留下的資料 volume 仍可使用。要自己執行 image 檢查：`docker build -t morphyard:ci . && bash scripts/docker_smoke.sh morphyard:ci`。
 
 推送發布 tag `vX.Y.Z` 會執行 `.github/workflows/publish-image.yml`：在 amd64 與 arm64 上建置並測試 image，再以 `X.Y.Z`、`X.Y` 與 `latest` 推到 Docker Hub。需要 repository secrets `DOCKERHUB_USERNAME` 與 `DOCKERHUB_TOKEN`；沒有設定時只建置與測試。
 

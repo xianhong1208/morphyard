@@ -37,7 +37,7 @@ class TestReportedVersion:
         """A stale app.version in the config does not leak into /openapi.json or the landing page."""
         client = _client("1.0.0" if PYPROJECT_VERSION != "1.0.0" else "0.0.1")
         assert client.get("/openapi.json").json()["info"]["version"] == PYPROJECT_VERSION
-        assert PYPROJECT_VERSION in client.get("/").text
+        assert PYPROJECT_VERSION in client.get("/about").text
 
     def test_config_without_version_loads(self):
         """A config with no app.version (the shipped one) is valid."""

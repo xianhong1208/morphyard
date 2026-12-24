@@ -261,6 +261,10 @@ def create_app(config: BaseModel, transport: str):
         fastapi_app.include_router(web_session_router)
         fastapi_app.include_router(web_router)
 
+        # --- The web app's pages: / and /tools/<tool> (before the index router, which also has /) ---
+        from src.api.router.web_pages import install_web_pages
+        install_web_pages(fastapi_app)
+
     # --- OAuth discovery for clients that probe the root / legacy well-known paths ---
     if fastapi_app.state.auth_settings is not None:
         from src.api.router.oauth_discovery import router as discovery_router

@@ -191,8 +191,10 @@ body{margin:0;font-family:-apple-system,"Segoe UI","PingFang TC","Microsoft Jhen
 
 
 @router.get("/", response_class=HTMLResponse, include_in_schema=False)
+@router.get("/about", response_class=HTMLResponse, include_in_schema=False)
 async def index(request: Request) -> HTMLResponse:
-    """Service landing page: name, version, a link to /docs and the instructions text.
+    """Service page: name, version, a link to /docs and the instructions text. At /about, and at /
+    too when the web app is off (its start page is / otherwise).
 
     Args:
         request: Incoming request, used to read the app's title/version/description

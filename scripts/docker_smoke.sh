@@ -46,6 +46,11 @@ docker run -d --name "$NAME" -p 5056:5056 -v "$NAME-data:/app/data" "${ENVS[@]}"
 healthy "$NAME"
 curl -sf http://127.0.0.1:5056/health; echo
 
+# The web app's page and its script are in the image
+page="$(curl -sf http://127.0.0.1:5056/)"
+script="$(grep -oE '/assets/[^"]+\.js' <<< "$page")" || fail "/ is not the web app's page"
+curl -sf -o /dev/null "http://127.0.0.1:5056$script" || fail "the web app's script is missing"
+
 [ "$(docker exec "$NAME" stat -c %U /proc/1)" = morphyard ] || fail "the server does not run as morphyard"
 [ -z "$(docker exec "$NAME" find /app/data /app/logs ! -user morphyard)" ] || fail "files of another user are left"
 [ "$(key "$NAME")" = "$old_key" ] || fail "the signing key of the old volume was replaced"

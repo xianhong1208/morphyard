@@ -133,6 +133,17 @@ def _log_delivered(name: str, fmt: str, size: int, source_name: str | None) -> N
         logger.info(f"[DELIVER] {delivered} ({size / 1024:.1f} KB)")
 
 
+LAYOUT_REFLOWED = "layout_reflowed"          # a step rebuilt the document from its content
+INTERMEDIATE_FORMAT = "intermediate_format"  # no step did, but there was more than one
+
+
+def fidelity_notice(plan) -> str | None:
+    """What the path did to the look of the document, as an OpResult notice code."""
+    if any(r.fidelity == FIDELITY_LOSSY for r in plan or ()):
+        return LAYOUT_REFLOWED
+    return INTERMEDIATE_FORMAT if plan and len(plan) > 1 else None
+
+
 def fidelity_warning(plan) -> str:
     """Phrase the quality loss along the path as a warning for the model
 
@@ -141,10 +152,8 @@ def fidelity_warning(plan) -> str:
     that the layout has changed, instead of reporting a bare "conversion
     succeeded".
     """
-    if not plan:
-        return ""
-    lossy = [r for r in plan if r.fidelity == FIDELITY_LOSSY]
-    if lossy:
+    notice = fidelity_notice(plan)
+    if notice == LAYOUT_REFLOWED:
         # The wording must be precise about what survived and what did not.
         # The old text said "images have been lost", which stopped being true
         # once image extraction was added; the model relayed it, and users
@@ -160,7 +169,7 @@ def fidelity_warning(plan) -> str:
             "does not record the relative placement of text and images, so it "
             "cannot be restored."
         )
-    if len(plan) > 1:
+    if notice == INTERMEDIATE_FORMAT:
         return (
             "\nNote: this conversion went through an intermediate format; fine "
             "styling details may differ slightly from the original."
@@ -211,7 +220,8 @@ async def _convert_document(call: OpCall) -> OpResult:
     await call.say(f"Done: {len(output.data)} bytes")
 
     _log_delivered(output.name, output.fmt, len(output.data), call.inputs[0].file_name)
-    return OpResult(summary=summary,
+    notice = fidelity_notice(plan)
+    return OpResult(summary=summary, notices=[notice] if notice else [],
                     files=[OutputFile(output.data, output.fmt, output.name)])
 
 
