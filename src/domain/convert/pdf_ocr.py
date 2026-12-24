@@ -10,8 +10,11 @@ What is decided here rather than left to OCRmyPDF's defaults:
   of a PDF that opens without a password, and a new text layer breaks a signature.
 - `--skip-text`: a page that already has text is left as it is.
 - Layout mode 4. Tesseract's default (3) takes blocks of text for pictures and
-  drops them without an error: on table pages at 200-300 DPI it found as little as
-  35 % of the characters, mode 4 never below 88 %, with no difference on letters.
+  drops them without an error: on some table pages it found 35 % of the characters or
+  fewer, where mode 4 found 76 % or more, with no difference on letters.
+- Pages below 300 DPI are drawn at 300 for the recognition only. Tesseract 5.5.0, the
+  version in the Docker image, garbled 28 of 144 Chinese lines at 200 DPI and 3 when
+  they were enlarged to 300; 5.3.4 garbled 1.
 - Large pages are made smaller for the recognition only. Above about 300 DPI on
   A4, Tesseract misses large characters; the page image itself is not touched.
 - `--rotate-pages-threshold 2`: the default (14) leaves short sideways pages as
@@ -40,6 +43,7 @@ MAX_SEARCHABLE_PAGES = 100
 # Pages worked on at the same time: 12 pages took 21 s with 1, 11 s with 2.
 PARALLEL_PAGES = 2
 TIMEOUT_SEC = 900
+OCR_DPI = 300
 MAX_OCR_IMAGE_SIDE = 3508   # pixels; A4 at 300 DPI
 
 _LANGUAGES = re.compile(r"[A-Za-z]\w*(\+[A-Za-z]\w*)*", re.ASCII)
@@ -77,7 +81,8 @@ class _OcrMyPdf(CliEngine):
         # -P: the working folder holds the user's file and must not be a place Python imports from
         await self._run_command(
             [sys.executable, "-P", "-m", "ocrmypdf", "--quiet", "--output-type", "pdf",
-             "--rasterizer", "pypdfium", "--skip-text", "--jobs", str(PARALLEL_PAGES),
+             "--rasterizer", "pypdfium", "--oversample", str(OCR_DPI),
+             "--skip-text", "--jobs", str(PARALLEL_PAGES),
              "--rotate-pages", "--rotate-pages-threshold", "2",
              "--tesseract-pagesegmode", "4", "--tesseract-downsample-large-images",
              "--tesseract-downsample-above", str(MAX_OCR_IMAGE_SIDE),
