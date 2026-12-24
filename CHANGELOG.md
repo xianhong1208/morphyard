@@ -8,6 +8,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - Searchable PDFs: `pdf_ocr`, and the page "Searchable PDF" in the web app, add an invisible text layer to scanned pages, in Traditional or Simplified Chinese and English. The pages look the same, and pages that already have text are left alone. Up to 100 scanned pages per call. The Docker image grows by about 55 MB (OCRmyPDF and its libraries). **With MCP Gate's tool approval on, approve the new tool there.** (#41)
+- A key for `/mcp` without MCP Gate: with `AUTH_ENABLED=false`, set `MORPHYARD_MCP_KEY` and clients must send it as `Authorization: Bearer <key>`. It protects `/mcp` only; the web app stays open. Without a key nothing changes. See docs/configuration.md, "A key for /mcp". (#116)
 
 ## [1.6.0] — 2026-12-24
 

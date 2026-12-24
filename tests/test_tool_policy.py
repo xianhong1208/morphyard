@@ -238,7 +238,7 @@ def _build_app(monkeypatch, rsa_key, gate, data_dir, *, enabled=True, fail_mode=
     pem = rsa_key.public_key().public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
     # Tokens signed here, verified by the real verifier (instead of fetching MCP Gate's JWKS).
-    monkeypatch.setattr(app_module, "build_auth_provider", lambda cfg: RemoteAuthProvider(
+    monkeypatch.setattr(app_module, "build_auth_provider", lambda cfg, **_: RemoteAuthProvider(
         token_verifier=RevocationAwareJWTVerifier(public_key=pem, issuer=ISSUER, audience=AUDIENCE),
         authorization_servers=[ISSUER], base_url=BASE_URL))
     module = SimpleNamespace(mcp_tools=SimpleNamespace(

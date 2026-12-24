@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 
 from fastmcp.server.auth import RemoteAuthProvider
 from src.auth.fastmcp_verifier import RevocationAwareJWTVerifier
+from src.auth.mcp_key import McpKeyVerifier, resolve_mcp_key
 from src.auth.revocation import (
     RevocationList,
     build_revocation_list,
@@ -67,9 +68,13 @@ def resolve_auth_settings(config) -> AuthSettings | None:
     )
 
 
-def build_auth_provider(config) -> RemoteAuthProvider | None:
-    """Return the FastMCP auth provider for `config.auth`, or None when auth is disabled."""
+def build_auth_provider(config, env_refs=None) -> RemoteAuthProvider | McpKeyVerifier | None:
+    """Return what checks the tokens of /mcp for `config.auth`, or None when nothing does."""
+    key = resolve_mcp_key(config, env_refs)
     settings = resolve_auth_settings(config)
+    if key:
+        logger.info("/mcp asks for the key in MORPHYARD_MCP_KEY; everybody with it is the same person")
+        return McpKeyVerifier(key)
     if settings is None:
         logger.warning("Authentication is DISABLED - every client can call the tools")
         return None

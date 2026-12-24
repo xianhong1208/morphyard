@@ -236,7 +236,11 @@ class SignIn:
 def init_sign_in(config, auth) -> SignIn | None:
     """The web app's sign-in for `config`, or None when it has none; says once which it is."""
     settings = resolve_auth_settings(config)
-    if auth is None or settings is None:
+    if settings is None and auth is not None:
+        logger.warning("Web app: on at /api/web, without sign-in: MORPHYARD_MCP_KEY protects /mcp only, so anyone who "
+                       "can reach this server can convert files in the web app. MORPHYARD_WEB_ENABLED=false turns it off")
+        return None
+    if settings is None:
         logger.info("Web app: on at /api/web, without sign-in (authentication is off)")
         return None
     if config.web.sign_in == "off":

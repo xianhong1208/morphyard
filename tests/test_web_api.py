@@ -43,8 +43,8 @@ def pdf(pages=1) -> bytes:
     return out.getvalue()
 
 
-def open_app(monkeypatch, data_dir, **web):
-    """The app with authentication off."""
+def open_app(monkeypatch, data_dir, mcp_key=None, **web):
+    """The app with authentication off, or with a fixed key for /mcp."""
     import app as app_module
     from src.config.config_manager import Config
     from src.config.model import (AppConfig, AuthConfig, ConfigModel, FilesConfig, LoggingConfig,
@@ -52,10 +52,10 @@ def open_app(monkeypatch, data_dir, **web):
     module = SimpleNamespace(mcp_tools=SimpleNamespace(
         module="src.fastmcp_tools.morphyard_tools", function_name="register_morphyard_tools"))
     monkeypatch.setattr(Config, "get_module_model", staticmethod(lambda name: module))
-    monkeypatch.setattr(Config, "_env_refs", {})
+    monkeypatch.setattr(Config, "_env_refs", {"auth.mcp_key": "MORPHYARD_MCP_KEY"} if mcp_key else {})
     return app_module.create_app(ConfigModel(
         server=ServerConfig(host="127.0.0.1", port=5050, transport="http"),
-        auth=AuthConfig(enabled=False, base_url=BASE_URL), logging=LoggingConfig(level="WARNING"),
+        auth=AuthConfig(enabled=False, base_url=BASE_URL, mcp_key=mcp_key), logging=LoggingConfig(level="WARNING"),
         app=AppConfig(name="Morphyard", version="1", title="Morphyard", description=""),
         modules=ModulesConfig(enabled=["morphyard"]), files=FilesConfig(data_dir=str(data_dir)),
         web=WebConfig(**web)), transport="http")

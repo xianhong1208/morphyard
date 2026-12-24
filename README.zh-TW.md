@@ -103,6 +103,16 @@ docker run -d --name morphyard -p 5055:5055 -v morphyard-data:/app/data \
 
 在網頁上，每個瀏覽器只看得到自己的檔案。不登入而使用 `/mcp` 時，所有人都算同一個使用者，共用工作與用量上限。不要把不需登入的伺服器放到網際網路上。
 
+**`/mcp` 的金鑰。** 如果只想讓有金鑰的程式使用 `/mcp`，請產生一把金鑰，啟動 Morphyard 時帶入。連得到這個 port 的人仍然可以使用網頁；要關掉網頁，請加上 `-e MORPHYARD_WEB_ENABLED=false`。
+
+```bash
+export MORPHYARD_MCP_KEY=$(openssl rand -hex 32)
+docker run -d --name morphyard -p 127.0.0.1:5055:5055 -v morphyard-data:/app/data \
+  -e AUTH_ENABLED=false -e MORPHYARD_MCP_KEY tonyhuang1101/morphyard:latest
+claude mcp add --transport http morphyard http://127.0.0.1:5055/mcp \
+  --header "Authorization: Bearer $MORPHYARD_MCP_KEY"
+```
+
 ## 用 MCP Gate 登入
 
 有多人使用，或要決定誰能用哪些工具時，請加上 [MCP Gate](https://github.com/xianhong1208/MCP_Gate)。認證預設就是開啟的，不要設定 `AUTH_ENABLED` 即可。

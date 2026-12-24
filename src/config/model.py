@@ -62,6 +62,9 @@ class AuthConfig(BaseModel):
     URI registered for this server in MCP Gate (by default its MCP URL).
     """
     enabled: bool = True
+    # One fixed key for /mcp while `enabled` is false (src/auth/mcp_key.py checks it, not a validator
+    # here: pydantic's errors print the value). Must be an ${ENV_VAR} reference.
+    mcp_key: str | None = Field(None, repr=False)
     issuer: str | None = None
     audience: str | None = None
     base_url: str | None = None

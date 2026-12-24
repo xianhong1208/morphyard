@@ -10,6 +10,7 @@
 | `MCP_GATE_URL` | `http://localhost:4568` | 簽發 token 的 MCP Gate（`auth.issuer`）。`AUTH_ENABLED=false` 時不會用到。 |
 | `MORPHYARD_BASE_URL` | `http://127.0.0.1:5055` | 本伺服器對外的位址。token 的 audience 為 `<MORPHYARD_BASE_URL>/mcp`，必須等於在 MCP Gate 註冊的服務；也會出現在 protected-resource metadata 中。 |
 | `AUTH_ENABLED` | `true` | `true`：使用者與 client 用 MCP Gate 登入。`false`：Morphyard 獨立使用，不需登入。見[誰可以使用](#誰可以使用)。 |
+| `MORPHYARD_MCP_KEY` | 空白 | 搭配 `AUTH_ENABLED=false`：設定後，使用 `/mcp` 需要這把金鑰。至少 16 個字元，可用英文字母、數字與 `- . _ ~ + /`。見 [/mcp 的金鑰](#mcp-的金鑰)。 |
 | `MAX_INPUT_MB` | `50` | 單檔上限；同時提高 MCP 傳輸層的 body 上限（×1.5）。 |
 | `ENGINE_TIMEOUT` | 各引擎預設 | 每次引擎呼叫的秒數上限，套用到所有引擎。未設定時各引擎維持自己的上限：LibreOffice 180、Pandoc 120、OCR 300、可搜尋 PDF（`pdf_ocr`）900。 |
 | `MORPHYARD_MAX_CONCURRENT_CONVERSIONS` | CPU 數，最多 8 | 同時執行的轉換數，所有引擎合計。見[同時轉換](#同時轉換)。 |
@@ -39,6 +40,7 @@ YAML 中的 `auth.required_scopes` 可要求每個 token 都必須帶有某個 s
 | 設定 | 網頁 | `/mcp` | 需要 MCP Gate |
 |---|---|---|---|
 | `AUTH_ENABLED=false` | 連得到伺服器的人 | 連得到伺服器的人 | 否 |
+| `AUTH_ENABLED=false` 加上 `MORPHYARD_MCP_KEY` | 連得到伺服器的人 | 需要金鑰 | 否 |
 | `AUTH_ENABLED=true` 加上 `MORPHYARD_WEB_SIGN_IN=off` | 連得到伺服器的人 | 需要 token | 是 |
 | `AUTH_ENABLED=true`（預設） | 登入後 | 需要 token | 是 |
 
@@ -46,6 +48,17 @@ YAML 中的 `auth.required_scopes` 可要求每個 token 都必須帶有某個 s
 
 - **檔案：** 在網頁上，每個瀏覽器只看得到自己的檔案和工作。沒有 token 而使用 `/mcp` 時，所有人都算同一個使用者，共用工作、暫存檔案和每人的上限。
 - **名稱：** 不需登入的部分，只接受以 IP 位址、本機名稱（`localhost`、不含點的名稱，或結尾是 `.local`、`.internal`、`.home.arpa` 的名稱），以及 `MORPHYARD_BASE_URL` 和 `MORPHYARD_PUBLIC_URL` 裡的名稱連線，其他名稱會得到 `421 host_not_allowed`。這可以避免別的網站把自己的網域指向你的伺服器，再透過你的瀏覽器使用它。`/health` 接受任何名稱。如果你用 `morphyard.example.com` 這類名稱開啟 Morphyard，請把 `MORPHYARD_BASE_URL` 設成它。
+
+### /mcp 的金鑰
+
+不使用 MCP Gate 時，可以用 `MORPHYARD_MCP_KEY` 設定一把金鑰保護 `/mcp`。請用 `openssl rand -hex 32` 產生。client 以 `Authorization: Bearer <金鑰>` 送出；沒有金鑰時，`/mcp` 會回覆 `401`。
+
+- **只保護 `/mcp`。** 連得到伺服器的人仍然可以在網頁轉檔。`MORPHYARD_WEB_ENABLED=false` 會關掉網頁。
+- **有金鑰的人都算同一個人：** 共用工作、暫存檔案與每人的上限。有多人使用，或要決定誰能用哪些工具時，請使用 MCP Gate。
+- **金鑰在 `http` 上以明文傳送。** 在不信任的網路上，請把 Morphyard 放在提供 `https` 的 proxy 後面。
+- **更換金鑰：** 設定新的值並重新啟動。舊金鑰會失效，暫存檔案會保留。
+- 設定金鑰後，`/mcp` 接受任何主機名稱。上面的名稱規則對網頁仍然有效。
+- 以下情況 Morphyard 不會啟動：設定了金鑰但 `AUTH_ENABLED` 是 `true`、金鑰太短，或把金鑰直接寫在 `config/config.yaml` 而不是環境變數。
 
 ## 同時轉換
 

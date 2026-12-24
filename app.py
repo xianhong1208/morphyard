@@ -147,8 +147,8 @@ def create_app(config: BaseModel, transport: str):
     _raise_mcp_body_limit(getattr(getattr(config, 'convert', None), 'max_input_mb', 50))
 
     # --- MCP instance. FastMCP wraps the /mcp endpoint with its own bearer-token check and
-    #     publishes /.well-known/oauth-protected-resource when an auth provider is set. ---
-    auth = build_auth_provider(config)
+    #     publishes /.well-known/oauth-protected-resource when MCP Gate issues the tokens. ---
+    auth = build_auth_provider(config, env_refs=Config.get_env_refs())
     mcp = FastMCP(name=app_name, version=app_version, instructions=instructions, auth=auth)
 
     # --- MCP Gate tool approvals + access rules (off by default): a FastMCP middleware on the
@@ -294,7 +294,7 @@ def create_app(config: BaseModel, transport: str):
     from src.api.router.oauth_discovery import WellKnownCORSMiddleware
     from src.middleware.host_guard import HostGuardMiddleware
     guarded = WellKnownCORSMiddleware(fastapi_app)
-    open_part = "/" if fastapi_app.state.auth_settings is None else "/api/web" if web_sign_in is None else None
+    open_part = "/" if auth is None else "/api/web" if web_sign_in is None else None
     if open_part:
         guarded = HostGuardMiddleware(guarded, [config.auth.base_url or "", resolve_public_url(config)], open_part)
     log_wrapped = RequestLogMiddleware(app=guarded)

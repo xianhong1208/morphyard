@@ -17,6 +17,8 @@ server:
 # AUTH_ENABLED=false runs Morphyard on its own, open to anyone who can reach it (docs/configuration.md -> "Who can use it").
 auth:
   enabled: ${AUTH_ENABLED:-true}
+  # With AUTH_ENABLED=false: a key that /mcp then asks for. The web app stays open. Must stay an ${ENV_VAR} reference.
+  mcp_key: "${MORPHYARD_MCP_KEY:-}"
   issuer: "${MCP_GATE_URL:-http://localhost:4568}"
   base_url: "${MORPHYARD_BASE_URL:-http://127.0.0.1:5055}"
   required_scopes: []

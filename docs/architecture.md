@@ -50,7 +50,7 @@ src/
 │   ├── sign_in.py          Sessions: MCP Gate's sign-in page or a pasted token
 │   ├── gate_client.py      Morphyard as an OAuth client of MCP Gate (registration, code flow, renewal)
 │   └── runs.py             A tool run as a job, through the tool policy
-├── auth/                   OAuth 2.1 resource-server wiring (JWKS verification, revocation feed)
+├── auth/                   OAuth 2.1 resource-server wiring (JWKS verification, revocation feed); mcp_key.py: a fixed key for /mcp without MCP Gate
 └── fastmcp_tools/          MCP tool layer: thin wrappers over the operations
     ├── operation_tool.py      add_operation_tool(): signature from the operation's model, inputs, reply shape and delivery
     ├── morphyard_tools.py     register_morphyard_tools(); conversion and basic PDF tools
@@ -298,7 +298,7 @@ Morphyard is an OAuth 2.1 resource server. It issues no tokens and stores no use
 
 Offline verification alone cannot see revocations, so `auth.revocation` (off by default) adds MCP Gate's revocation feed: `src/auth/revocation.py` runs a poller for the app's lifetime (started and stopped in `create_app`'s lifespan) that mirrors `POST <issuer>/oauth/revoked` into an in-memory `jti -> exp` map — a full fetch first and hourly, incremental `since` polls in between, jitter and exponential backoff on errors — and `src/auth/fastmcp_verifier.py` (a `JWTVerifier` subclass) rejects listed `jti`s with the usual 401 `invalid_token`. `fail_mode: open` keeps accepting tokens while the feed is unreachable; `closed` rejects all of them once the list is stale. The feed needs a confidential client bound to Morphyard in MCP Gate ([configuration.md → *Token revocation*](configuration.md#token-revocation)); its state is reported by `GET /health`.
 
-Without authentication (or with `web.sign_in: off`, for `/api/web` only) there is no token to check, so `src/middleware/host_guard.py` checks the `Host` header instead. It refuses names that someone else could own, which stops a website from reaching the server through a visitor's browser by DNS rebinding. Ordinary cross-site calls already fail because the server grants no CORS preflight.
+Without authentication (or with `web.sign_in: off` or `auth.mcp_key`, for `/api/web` only) there is no token to check, so `src/middleware/host_guard.py` checks the `Host` header instead. It refuses names that someone else could own, which stops a website from reaching the server through a visitor's browser by DNS rebinding. Ordinary cross-site calls already fail because the server grants no CORS preflight.
 
 ## Testing
 
