@@ -29,7 +29,7 @@ AUTH_ENABLED=false SERVER_PORT=5056 MORPHYARD_BASE_URL=http://127.0.0.1:5056 MOR
 
 The three layers answer different questions — is the logic right, do the engines actually produce valid files, can a client really use the tools — and each has caught bugs the others cannot. [docs/architecture.md](architecture.md#testing) says which.
 
-CI (`.github/workflows/ci.yml`) runs all three on every push and pull request to `dev` and `main`: ruff and pytest on the runner, then it builds the Docker image and runs `sweep_routes.py --strict` (a skipped route fails too) and `mcp_smoke.py` inside the container, so the engines and fonts checked are the ones that ship. Run the image checks yourself with `docker build -t morphyard:ci . && bash scripts/docker_smoke.sh morphyard:ci`.
+CI (`.github/workflows/ci.yml`) runs all three on every push and pull request to `dev` and `main`: ruff and pytest on the runner, then it builds the Docker image and runs `sweep_routes.py --strict` (a skipped route fails too) and `mcp_smoke.py` inside the container as the server's user, so the engines and fonts checked are the ones that ship. It also checks that a data volume left by a root server still works. Run the image checks yourself with `docker build -t morphyard:ci . && bash scripts/docker_smoke.sh morphyard:ci`.
 
 Pushing a release tag `vX.Y.Z` runs `.github/workflows/publish-image.yml`: it builds and tests the image on amd64 and arm64, then pushes it to Docker Hub as `X.Y.Z`, `X.Y` and `latest`. It needs the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`; without them it only builds and tests.
 

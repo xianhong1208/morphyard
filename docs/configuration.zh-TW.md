@@ -149,6 +149,16 @@ r3 = await client.call_tool("pdf_compress", {"file_id": "<r2 的 file_id>"})
 - `file_id` 只有產生它的那個人能用，而且只到到期為止。不存在、已過期或屬於別人的 id 都得到同樣的回答，不會透露檔案是否存在。未啟用認證時，所有人都是同一個人（`anonymous`）。
 - 給 `file_id` 時仍可另給 `file_name` / `mime_type`；沒給就用存檔時的名稱與類型。一般的 50 MB 輸入上限照樣適用。
 
+## Docker 使用者
+
+1.5.0 之後的版本，Docker image 裡的伺服器以使用者 `morphyard`（uid 與 gid 都是 10001）執行。容器啟動時仍是 root，但只用來把資料目錄（`MORPHYARD_DATA_DIR`，預設 `/app/data`）與 `/app/logs` 改為該使用者所有。
+
+- **既有的 volume** 不必處理：1.5.0 以 root 寫入的檔案，會在第一次啟動時改變擁有者。之後要退回 1.5.0 也可以。
+- **Bind mount**（`-v ./data:/app/data`）在主機上的擁有者也會跟著改變，請使用沒有放其他東西的資料夾。
+- **自己掛載的檔案**（例如 `config.yaml`）必須讓 uid 10001 讀得到。屬於 root、權限 600 的檔案讀不到。
+- **完全不使用 root**：`docker run --user 10001:10001`，也可以加上 `--cap-drop ALL`；Kubernetes 設定 `runAsNonRoot: true`、`runAsUser: 10001`、`fsGroup: 10001`。這種方式不會改變既有檔案的擁有者，所以 1.5.0 的 volume 要先不加 `--user` 啟動一次。
+- **只加 `--cap-drop ALL`、沒有 `--user`** 時無法啟動，因為改變擁有者與切換使用者都需要那些權限。
+
 ## 網址輸入
 
 每個接收檔案的工具也接收 `url`：Morphyard 會從這個 http 或 https 網址下載檔案（`pdf_merge` 的項目也可以給 `{url}`）。檔名取自伺服器的 `Content-Disposition`，沒有的話用網址路徑的最後一段，有給 `file_name` 則以它為準；格式判斷與其他輸入相同，一般的輸入大小上限（`MAX_INPUT_MB`）也適用。
