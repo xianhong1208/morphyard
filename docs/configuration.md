@@ -28,7 +28,7 @@ Everything is in [`config/config.yaml`](../config/config.yaml) and reads environ
 | `MORPHYARD_URL_ALLOW` / `MORPHYARD_URL_DENY` | empty | Comma lists of networks (CIDR) and exact host names: LAN hosts that may be fetched, and hosts that never are (deny wins). |
 | `MORPHYARD_URL_TIMEOUT_SEC` | `60` | Seconds for a whole fetch, redirects included (at most 600). |
 | `MORPHYARD_TOOL_POLICY_ENABLED` | `false` | MCP Gate tool approvals, access rules, quotas and call reports. See [Tool approvals, access rules and quotas](#tool-approvals-access-rules-and-quotas). |
-| `MORPHYARD_WEB_ENABLED` | `true` | The web app's API under `/api/web`. See [Web app](#web-app). |
+| `MORPHYARD_WEB_ENABLED` | `true` | The web app: its pages and their API, `/api/web`. See [Web app](#web-app). |
 | `MORPHYARD_WEB_SIGN_IN` | `auto` | `auto`: people sign in to the web app with MCP Gate when `AUTH_ENABLED=true`. `off`: nobody signs in to it. |
 | `LOG_LEVEL` | `INFO` | Level of the console output. The files in `logs/` always include DEBUG; `logging.max_size` (10 MB) and `logging.backup_count` (3) in `config/config.yaml` limit them, and older files are deleted. Neither holds file contents, passwords, document text or signed links: tool arguments are logged as names, formats, numbers and lengths. |
 
@@ -284,7 +284,9 @@ To update the copy of the hooks file, copy MCP Gate's `examples/mcp_gate_hooks.p
 
 ## Web app
 
-The web app is being built for 1.6; so far there is its API, `/api/web`, and no pages. It is on by default. `MORPHYARD_WEB_ENABLED=false` turns it off.
+Open Morphyard's address in a browser: drop files, choose a tool, download the result or go on with it in the next tool. Each tool has its own address, such as `/tools/convert`. The pages are in English and Traditional Chinese; the first visit follows the browser's language. Convert, merge and compress have a page so far; the other tools follow in 1.6.
+
+The web app is on by default. `MORPHYARD_WEB_ENABLED=false` turns off the pages and their API, `/api/web`. The service page with the version and the notes for AI clients is at `/about`, and also at `/` while the web app is off.
 
 - **With authentication on** people sign in with MCP Gate (below). A person has the same files and jobs here and over `/mcp`.
 - **With authentication off** anyone who can reach the server can use it, as with `/mcp`. Each browser gets a random id in an HttpOnly cookie and sees only its own files and jobs.

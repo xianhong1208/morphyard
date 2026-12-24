@@ -69,13 +69,13 @@ class TestLandingPage:
 
     def test_index_returns_html(self):
         """The landing page returns 200 with an HTML content-type."""
-        r = self._client().get("/")
+        r = self._client().get("/about")
         assert r.status_code == 200
         assert "text/html" in r.headers["content-type"]
 
     def test_index_shows_title_and_docs_button(self):
         """The landing page shows the service title, version and the /docs button."""
-        body = self._client().get("/").text
+        body = self._client().get("/about").text
         assert "Test MCP Service" in body
         assert 'href="/docs"' in body
         # The version shown is pyproject.toml's, not the config's 9.9.9 (src/version.py).

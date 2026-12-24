@@ -363,6 +363,7 @@ class KeptResult:
     outputs: list[tuple[str, str, int]] = field(default_factory=list)  # (format, name, size)
     report: Any = None
     memory: OpResult | None = None
+    notices: list[str] = field(default_factory=list)  # OpResult.notices, for the web app
 
 
 async def _keep_job_result(reply: "Reply", job: Job, result: OpResult) -> KeptResult:
