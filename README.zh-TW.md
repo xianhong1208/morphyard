@@ -54,7 +54,7 @@ LINK  https://morphyard.example/files/f_o2UZNq6ujcit_LQkGJ6Rcg/report.pdf?exp=�
 
 ## 最新消息
 
-**1.5.0**（2026-12-23）：日誌檔不再包含上傳的檔案、密碼、文件文字或簽章連結。先前的版本會把這些寫進日誌，**更新後請刪除 `logs/` 裡的舊檔案**。新功能（預設關閉）：只有在 MCP Gate 核准的工具才會列出、才能呼叫，存取規則也會套用到每個 token。另外提供官方 Docker image `tonyhuang1101/morphyard`。詳見 [CHANGELOG](CHANGELOG.md)，接下來的計畫見[發展路線圖](ROADMAP.zh-TW.md)。
+**1.5.1**（2026-12-24）：Docker image 裡的伺服器改用一般使用者執行，不再是 root。既有的 volume 可以直接沿用，但**如果你有自己掛載的檔案，或使用 `--cap-drop ALL`，請先看 [Docker 使用者](docs/configuration.zh-TW.md#docker-使用者)**。舊日誌會自動刪除（每個模組保留最新 3 份，由 `logging.backup_count` 設定），啟動失敗時會顯示原因。開啟 MCP Gate 工具政策（預設關閉）並搭配 MCP Gate 1.7 時，會套用它的配額（`pipeline` 的步驟也算），並回報工具呼叫，不含參數。從 1.5.0 之前的版本更新時，請刪除 `logs/` 裡的舊檔案，裡面可能有文件與密碼。詳見 [CHANGELOG](CHANGELOG.md)，接下來的計畫見[發展路線圖](ROADMAP.zh-TW.md)。
 
 ## 主要特色
 
@@ -151,7 +151,7 @@ uv run python scripts/mcp_smoke.py
 
   `/app/data` volume 讓暫存檔案與下載連結的簽章金鑰在重建容器後仍然保留。想自己 build，在 checkout 裡執行 `docker build -t morphyard .`。
 
-  1.5.0 之後的版本，容器裡的伺服器改用一般使用者 `morphyard`（uid 10001）執行，不再是 root。1.5.0 留下的 volume 可以直接沿用，啟動時會自動把檔案改為該使用者所有。bind mount、`--user` 與 Kubernetes 的用法見 [Docker 使用者](docs/configuration.zh-TW.md#docker-使用者)。
+  從 1.5.1 起，容器裡的伺服器改用一般使用者 `morphyard`（uid 10001）執行，不再是 root。1.5.0 留下的 volume 可以直接沿用，啟動時會自動把檔案改為該使用者所有。bind mount、`--user` 與 Kubernetes 的用法見 [Docker 使用者](docs/configuration.zh-TW.md#docker-使用者)。
 
 - **直接在主機上**以 `uv run python main.py` 執行，如快速開始所示。
 

@@ -151,7 +151,7 @@ r3 = await client.call_tool("pdf_compress", {"file_id": "<file_id from r2>"})
 
 ## Docker user
 
-After 1.5.0 the server in the Docker image runs as the user `morphyard` (uid and gid 10001). The container still starts as root, only to give the data folder (`MORPHYARD_DATA_DIR`, `/app/data` by default) and `/app/logs` to that user.
+Since 1.5.1 the server in the Docker image runs as the user `morphyard` (uid and gid 10001). The container still starts as root, only to give the data folder (`MORPHYARD_DATA_DIR`, `/app/data` by default) and `/app/logs` to that user.
 
 - **Existing volumes** need nothing: files written by the root server of 1.5.0 change owner at the first start. Going back to 1.5.0 works too.
 - **A bind mount** (`-v ./data:/app/data`) changes owner on the host as well. Use a folder that holds nothing else.
