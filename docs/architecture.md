@@ -42,8 +42,11 @@ src/
 ├── api/router/files.py     GET/HEAD /files/<id>/<name>?exp&sig (signature-only, same 404 for every refusal)
 ├── api/router/uploads.py   PUT /uploads/<id>?exp&max&sig (signature-only, size cap on the stream, owner quota)
 ├── api/router/web.py       /api/web: the web app's endpoints (tools, upload, run, download)
+├── api/router/web_session.py  /api/web/session and /sign-in: signing in and out
 ├── api/web/
-│   ├── caller.py           Who is calling: an MCP Gate token, or a browser id cookie while auth is off
+│   ├── caller.py           Who is calling: a session, a bearer token, or a browser id cookie while sign-in is off
+│   ├── sign_in.py          Sessions: MCP Gate's sign-in page or a pasted token
+│   ├── gate_client.py      Morphyard as an OAuth client of MCP Gate (registration, code flow, renewal)
 │   └── runs.py             A tool run as a job, through the tool policy
 ├── auth/                   OAuth 2.1 resource-server wiring (JWKS verification, revocation feed)
 └── fastmcp_tools/          MCP tool layer: thin wrappers over the operations
@@ -226,7 +229,8 @@ The MCP tools are built from it by `add_operation_tool()`: the tool's parameters
 
 `/api/web` (`src/api/router/web.py`) is what the web app's pages call. It runs the same operations as the MCP tools and shares their store, jobs and limits.
 
-- **Caller** (`src/api/web/caller.py`). With authentication on, the bearer token goes through the same verifier as `/mcp` and the owner is its `sub`. With it off, the owner is the hash of a random id in an HttpOnly, SameSite=Strict cookie, and a request that changes something needs the header `X-Morphyard-Web: 1`, which another site cannot send without a CORS preflight.
+- **Caller** (`src/api/web/caller.py`). With sign-in on, the token of the session or of the `Authorization` header goes through the same verifier as `/mcp` and the owner is its `sub`. With it off, the owner is the hash of a random id in an HttpOnly, SameSite=Strict cookie. A request that changes something and carries no bearer token needs the header `X-Morphyard-Web: 1`, which another site cannot send without a CORS preflight.
+- **Sign-in** (`src/api/web/sign_in.py`, `gate_client.py`). The server runs the authorization code flow with PKCE as a confidential client that it registered itself (RFC 7591) and keeps the tokens in memory; the browser holds a random session id. The `state` is tied to the browser with a cookie, which is Lax because MCP Gate's redirect comes from another site. MCP Gate is asked for the authorization page once before the browser is sent there, so an unknown client is registered again and an unapproved one is explained in the app. One renewal runs at a time per session and is shielded from a closed connection, because MCP Gate treats a second use of a refresh token as theft.
 - **Run** (`src/api/web/runs.py`). `POST /api/web/jobs` starts a job and answers once it is accepted (202) or refused. Inside the job, `ToolPolicy.run_call()` passes the run through the two MCP Gate middleware that `tools/call` uses, so there is one set of checks, and the report has the duration and outcome of the whole run. Options and files are checked after the policy; a refused run leaves no job. The result is a `KeptResult`, so `job_status` shows web jobs too.
 - **Errors** are `{"error": code, "message": ...}`; the pages go by the code. Option values are never repeated in an answer or a log line. An exception that is not a `DomainException` is answered as `internal_error` and its text goes to the log only.
 - **Conversions.** `registry.conversion_targets()` lists what `convert_document` can produce from each format, multi-hop paths included, with one breadth-first walk per format.

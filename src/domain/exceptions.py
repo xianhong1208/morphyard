@@ -26,6 +26,9 @@ _HTTP_STATUS_BY_ERROR_CODE: dict[str, int] = {
     "server_busy": 503,
     # The web app's API (src/api/web/, src/api/router/web.py)
     "sign_in_required": 401,
+    "sign_in_off": 404,
+    "invalid_token": 401,
+    "mcp_gate_unreachable": 503,
     "web_header_required": 403,
     "tool_not_available": 404,
     "tool_needs_scope": 403,

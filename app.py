@@ -20,6 +20,7 @@ from src.auth import (
     revocation_lifespan,
 )
 from src.api.router.files import install_access_log_redaction
+from src.api.web.sign_in import init_sign_in
 from src.config.config_manager import Config
 from src.domain.fetch import init_fetch
 from src.domain.files import files_lifespan, init_files
@@ -168,6 +169,9 @@ def create_app(config: BaseModel, transport: str):
     # --- URL inputs: allow/deny lists and the fetch time limit ---
     init_fetch(config)
 
+    # --- Web app sign-in with MCP Gate (None: off) ---
+    web_sign_in = init_sign_in(config, auth) if config.web.enabled else None
+
     @asynccontextmanager
     async def lifespan(app):
         await _sweep_stale_libreoffice_profiles()
@@ -177,6 +181,8 @@ def create_app(config: BaseModel, transport: str):
                 async with revocation_lifespan(), files_lifespan(), jobs_lifespan():
                     yield
             finally:
+                if web_sign_in is not None:
+                    await web_sign_in.aclose()
                 if tool_policy is not None:
                     await tool_policy.close()
 
@@ -190,7 +196,7 @@ def create_app(config: BaseModel, transport: str):
     fastapi_app.state.config = config
     fastapi_app.state.instructions = instructions
     fastapi_app.state.auth_settings = resolve_auth_settings(config)
-    fastapi_app.state.auth_provider = auth  # the web API verifies tokens with it; None = auth off
+    fastapi_app.state.web_sign_in = web_sign_in  # None: the web app needs no sign-in
 
     # --- Load modules ---
     modules_conf = getattr(config, 'modules', None)
@@ -251,9 +257,9 @@ def create_app(config: BaseModel, transport: str):
     # --- The web app's API ---
     if config.web.enabled:
         from src.api.router.web import router as web_router
+        from src.api.router.web_session import router as web_session_router
+        fastapi_app.include_router(web_session_router)
         fastapi_app.include_router(web_router)
-        api_logger.info("Web app API: on at /api/web, "
-                        + ("with MCP Gate tokens" if auth is not None else "without sign-in"))
 
     # --- OAuth discovery for clients that probe the root / legacy well-known paths ---
     if fastapi_app.state.auth_settings is not None:

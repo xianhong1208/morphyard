@@ -227,7 +227,8 @@ class FakeGate:
         return body
 
 
-def _build_app(monkeypatch, rsa_key, gate, data_dir, *, enabled=True, fail_mode="closed"):
+def _build_app(monkeypatch, rsa_key, gate, data_dir, *, enabled=True, fail_mode="closed", public_url=None,
+               **sections):
     import app as app_module
     from fastmcp.server.auth import RemoteAuthProvider
     from src.auth.fastmcp_verifier import RevocationAwareJWTVerifier
@@ -253,7 +254,8 @@ def _build_app(monkeypatch, rsa_key, gate, data_dir, *, enabled=True, fail_mode=
         logging=LoggingConfig(level="WARNING"),
         app=AppConfig(name="Morphyard", version="1", title="Morphyard", description=""),
         modules=ModulesConfig(enabled=["morphyard"]),
-        files=FilesConfig(data_dir=str(data_dir)),
+        files=FilesConfig(data_dir=str(data_dir), public_url=public_url),
+        **sections,
     )
     return app_module.create_app(config, transport="http")
 
