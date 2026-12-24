@@ -41,6 +41,10 @@ src/
 │   └── uploads.py          pending single-use uploads (in memory) for create_upload
 ├── api/router/files.py     GET/HEAD /files/<id>/<name>?exp&sig (signature-only, same 404 for every refusal)
 ├── api/router/uploads.py   PUT /uploads/<id>?exp&max&sig (signature-only, size cap on the stream, owner quota)
+├── api/router/web.py       /api/web: the web app's endpoints (tools, upload, run, download)
+├── api/web/
+│   ├── caller.py           Who is calling: an MCP Gate token, or a browser id cookie while auth is off
+│   └── runs.py             A tool run as a job, through the tool policy
 ├── auth/                   OAuth 2.1 resource-server wiring (JWKS verification, revocation feed)
 └── fastmcp_tools/          MCP tool layer: thin wrappers over the operations
     ├── operation_tool.py      add_operation_tool(): signature from the operation's model, inputs, reply shape and delivery
@@ -217,6 +221,15 @@ The MCP tools are built from it by `add_operation_tool()`: the tool's parameters
 - **Progress:** each operation message (`OpCall.say`) and each queue/start step is an `Event` on the job; a waiting call (the original or `job_status`) passes new events on as `notifications/progress` (`Context.report_progress`, a no-op without a progressToken) and, for `convert_document`, as log messages as before.
 - **Cancel:** `task.cancel()`; `CliEngine._run_command` kills the engine's process group on cancellation, and the `async with conversion_slot()` releases the slot. Work in a thread (pikepdf, Pillow, pypdf) cannot be interrupted: it finishes in the background and its result is dropped.
 - **Limits:** per owner and in all at submission, `max_sec` with `asyncio.timeout` around the whole job; finished jobs are pruned lazily after `keep_sec` (the file TTL). In memory only: a restart loses jobs.
+
+## Web API
+
+`/api/web` (`src/api/router/web.py`) is what the web app's pages call. It runs the same operations as the MCP tools and shares their store, jobs and limits.
+
+- **Caller** (`src/api/web/caller.py`). With authentication on, the bearer token goes through the same verifier as `/mcp` and the owner is its `sub`. With it off, the owner is the hash of a random id in an HttpOnly, SameSite=Strict cookie, and a request that changes something needs the header `X-Morphyard-Web: 1`, which another site cannot send without a CORS preflight.
+- **Run** (`src/api/web/runs.py`). `POST /api/web/jobs` starts a job and answers once it is accepted (202) or refused. Inside the job, `ToolPolicy.run_call()` passes the run through the two MCP Gate middleware that `tools/call` uses, so there is one set of checks, and the report has the duration and outcome of the whole run. Options and files are checked after the policy; a refused run leaves no job. The result is a `KeptResult`, so `job_status` shows web jobs too.
+- **Errors** are `{"error": code, "message": ...}`; the pages go by the code. Option values are never repeated in an answer or a log line. An exception that is not a `DomainException` is answered as `internal_error` and its text goes to the log only.
+- **Conversions.** `registry.conversion_targets()` lists what `convert_document` can produce from each format, multi-hop paths included, with one breadth-first walk per format.
 
 ## Pipelines
 

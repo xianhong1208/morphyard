@@ -190,6 +190,7 @@ def create_app(config: BaseModel, transport: str):
     fastapi_app.state.config = config
     fastapi_app.state.instructions = instructions
     fastapi_app.state.auth_settings = resolve_auth_settings(config)
+    fastapi_app.state.auth_provider = auth  # the web API verifies tokens with it; None = auth off
 
     # --- Load modules ---
     modules_conf = getattr(config, 'modules', None)
@@ -246,6 +247,13 @@ def create_app(config: BaseModel, transport: str):
     # --- Signed single-use upload URLs (made by the create_upload tool) ---
     from src.api.router.uploads import router as uploads_router
     fastapi_app.include_router(uploads_router)
+
+    # --- The web app's API ---
+    if config.web.enabled:
+        from src.api.router.web import router as web_router
+        fastapi_app.include_router(web_router)
+        api_logger.info("Web app API: on at /api/web, "
+                        + ("with MCP Gate tokens" if auth is not None else "without sign-in"))
 
     # --- OAuth discovery for clients that probe the root / legacy well-known paths ---
     if fastapi_app.state.auth_settings is not None:

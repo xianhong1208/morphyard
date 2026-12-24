@@ -98,6 +98,12 @@ fetch:
   deny: "${MORPHYARD_URL_DENY:-}"            # networks / host names never fetched, even when allowed
   timeout_sec: ${MORPHYARD_URL_TIMEOUT_SEC:-60}   # the whole fetch, redirects included
 
+# The web app's API (/api/web). With authentication on it takes the same MCP Gate tokens as /mcp;
+# with authentication off anyone who can reach the server can use it, and each browser sees only its
+# own files.
+web:
+  enabled: ${MORPHYARD_WEB_ENABLED:-true}
+
 modules:
   enabled:
     - morphyard

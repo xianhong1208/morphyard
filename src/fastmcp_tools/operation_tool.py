@@ -342,7 +342,7 @@ class Reply(Enum):
 # with the same reply the tool would have given (`finished_reply`).
 # ------------------------------------------------------------------------
 
-# Each job tool's reply shape, by tool name (job_status answers in the tool's shape).
+# Each tool's reply shape, by tool name (job_status answers in the tool's shape).
 _REPLIES: dict[str, "Reply"] = {}
 
 JOB_HINT = ("Long conversions continue in the background: when the reply says the work is "
@@ -568,9 +568,9 @@ def add_operation_tool(
     if progress:
         params.append(inspect.Parameter("ctx", _KW, default=None, annotation=Context))
 
+    _REPLIES[name] = reply  # every tool: the web app runs all of them as jobs
     as_job = op.takes_slot
     if as_job:
-        _REPLIES[name] = reply
         # After the first paragraph: FastMCP drops everything from a docstring's first section
         # header ("Args:", "Typical usage:") on, so a hint at the end would never be seen.
         first, _, rest = inspect.cleandoc(description).partition("\n\n")

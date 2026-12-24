@@ -28,6 +28,7 @@ Everything is in [`config/config.yaml`](../config/config.yaml) and reads environ
 | `MORPHYARD_URL_ALLOW` / `MORPHYARD_URL_DENY` | empty | Comma lists of networks (CIDR) and exact host names: LAN hosts that may be fetched, and hosts that never are (deny wins). |
 | `MORPHYARD_URL_TIMEOUT_SEC` | `60` | Seconds for a whole fetch, redirects included (at most 600). |
 | `MORPHYARD_TOOL_POLICY_ENABLED` | `false` | MCP Gate tool approvals, access rules, quotas and call reports. See [Tool approvals, access rules and quotas](#tool-approvals-access-rules-and-quotas). |
+| `MORPHYARD_WEB_ENABLED` | `true` | The web app's API under `/api/web`. See [Web app](#web-app). |
 | `LOG_LEVEL` | `INFO` | Level of the console output. The files in `logs/` always include DEBUG; `logging.max_size` (10 MB) and `logging.backup_count` (3) in `config/config.yaml` limit them, and older files are deleted. Neither holds file contents, passwords, document text or signed links: tool arguments are logged as names, formats, numbers and lengths. |
 
 In the YAML, `auth.required_scopes` lets you demand a scope such as `mcp:tools:invoke` on every token, and `auth.audience` overrides the derived audience for the rare case where the registered resource URI is not `<base_url>/mcp`.
@@ -279,6 +280,17 @@ Startup logs `MCP Gate tool approvals, access rules, quotas and call reports: EN
 3. **Check it.** In MCP Gate, Morphyard's page shows *Tool approvals: enforced* and **Access rules enforced**, and a call you make appears under *Tool Calls* within about 10 seconds. `curl -s localhost:5055/health` shows `tool_policy.state: feed`.
 
 To update the copy of the hooks file, copy MCP Gate's `examples/mcp_gate_hooks.py` to `src/auth/mcp_gate_hooks.py`, copy its `tests/fixtures/tool_hash_vectors.json` and `tool_policy_vectors.json` to `tests/fixtures/mcp_gate/`, update `HOOKS_SOURCE` in `src/auth/tool_policy.py`, and run the tests: they check that the copy reproduces every golden vector.
+
+## Web app
+
+The web app is being built for 1.6; so far there is its API, `/api/web`, and no pages. It is on by default. `MORPHYARD_WEB_ENABLED=false` turns it off.
+
+- **With authentication on** it takes the same MCP Gate tokens as `/mcp`. A person has the same files and jobs in both places.
+- **With authentication off** anyone who can reach the server can use it, as with `/mcp`. Each browser gets a random id in an HttpOnly cookie and sees only its own files and jobs.
+- **With the tool policy on**, approvals, access rules, scopes and quotas apply to a run from the web app as to an MCP call of the same tool, and the run is reported to MCP Gate. Uploading and downloading a file is not a tool call: it is neither counted nor reported.
+- The limits for file size, stored files and jobs are the ones above. The web app takes uploaded files only, not URLs.
+
+The API can change in any release. Programs should use the MCP tools.
 
 ## Renamed variables
 

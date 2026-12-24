@@ -24,7 +24,15 @@ import os
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from src.domain.files import StoreFullError, UploadNotFound, UploadUsed, get_runtime
+from src.domain.files import (
+    FilesRuntime,
+    PendingUpload,
+    StoredFile,
+    StoreFullError,
+    UploadNotFound,
+    UploadUsed,
+    get_runtime,
+)
 from src.domain.files.store import owner_key, safe_mime
 from src.log import get_server_logger
 
@@ -50,10 +58,10 @@ def _mb(n: int) -> str:
     return f"{n / (1024 * 1024):.1f} MB"
 
 
-def _too_large(max_bytes: int) -> JSONResponse:
+def _too_large(max_bytes: int, allowed_by: str) -> JSONResponse:
     return _answer(413, {
         "error": "too_large",
-        "message": f"The file is larger than this upload link allows ({max_bytes} bytes, "
+        "message": f"The file is larger than {allowed_by} allows ({max_bytes} bytes, "
                    f"{_mb(max_bytes)}). Nothing was stored.",
         "max_bytes": max_bytes,
     })
@@ -71,7 +79,7 @@ async def upload(file_id: str, request: Request):
     runtime = get_runtime()
     if runtime is None or runtime.uploads is None:
         return _answer(404, _NOT_FOUND)
-    uploads, store = runtime.uploads, runtime.store
+    uploads = runtime.uploads
     q = request.query_params
     try:
         pending = uploads.claim(file_id, q.get("exp"), q.get("max"), q.get("sig"))
@@ -85,13 +93,30 @@ async def upload(file_id: str, request: Request):
                         "file_id it gave is ready to use."),
         })
 
-    stored = False
-    part = uploads.part_path(pending)
+    stored = None
+    try:
+        stored = await receive_file(request, runtime, pending, allowed_by="this upload link")
+        if not isinstance(stored, StoredFile):
+            return stored
+        return _answer(201, {"file_id": stored.file_id, "name": stored.name, "size": stored.size,
+                             "sha256": stored.sha256, "expires_at": int(stored.expires_at)})
+    finally:
+        uploads.finish(pending, isinstance(stored, StoredFile))
+
+
+async def receive_file(request: Request, runtime: FilesRuntime, pending: PendingUpload,
+                       allowed_by: str) -> StoredFile | JSONResponse:
+    """Stream the request body into the store as `pending`; the stored file, or the refusal to
+    answer with. Nothing is left behind unless the file was stored. Also used by the web app's
+    upload (web.py)."""
+    store = runtime.store
+    part = runtime.uploads.part_path(pending)
     who = owner_key(pending.owner)[:8]
+    stored = False
     try:
         declared = request.headers.get("content-length")
         if declared is not None and (not declared.isdigit() or int(declared) > pending.max_bytes):
-            return _too_large(pending.max_bytes)
+            return _too_large(pending.max_bytes, allowed_by)
         try:
             with store.reserve(pending.owner, pending.max_bytes):
                 size = 0
@@ -100,7 +125,7 @@ async def upload(file_id: str, request: Request):
                     async for chunk in request.stream():
                         size += len(chunk)
                         if size > pending.max_bytes:
-                            return _too_large(pending.max_bytes)
+                            return _too_large(pending.max_bytes, allowed_by)
                         f.write(chunk)
                 if size == 0:
                     return _answer(400, {"error": "empty",
@@ -119,10 +144,8 @@ async def upload(file_id: str, request: Request):
         stored = True
         logger.info(f"[upload] {meta.file_id[:8]} stored for owner {who}: {meta.size} bytes, "
                     f"{meta.mime}")
-        return _answer(201, {"file_id": meta.file_id, "name": meta.name, "size": meta.size,
-                             "sha256": meta.sha256, "expires_at": int(meta.expires_at)})
+        return meta
     finally:
-        uploads.finish(pending, stored)
         part.unlink(missing_ok=True)
         if not stored:
             logger.info(f"[upload] {pending.file_id[:8]} for owner {who}: not stored")

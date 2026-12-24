@@ -28,6 +28,7 @@
 | `MORPHYARD_URL_ALLOW` / `MORPHYARD_URL_DENY` | 空白 | 以逗號分隔的網段（CIDR）與完整主機名稱：允許下載的區網主機，以及一律拒絕的主機（拒絕優先）。 |
 | `MORPHYARD_URL_TIMEOUT_SEC` | `60` | 一次下載（含轉址）的總秒數，最多 600。 |
 | `MORPHYARD_TOOL_POLICY_ENABLED` | `false` | MCP Gate 的 tool 核准、存取規則、配額與呼叫回報。見 [Tool 核准、存取規則與配額](#tool-核准存取規則與配額)。 |
+| `MORPHYARD_WEB_ENABLED` | `true` | 網頁應用程式的 API（`/api/web`）。見[網頁應用程式](#網頁應用程式)。 |
 | `LOG_LEVEL` | `INFO` | 終端機輸出的等級；`logs/` 裡的檔案一律包含 DEBUG，用量由 `config/config.yaml` 的 `logging.max_size`（10 MB）與 `logging.backup_count`（3）限制，更舊的檔案會自動刪除。兩者都不會寫入檔案內容、密碼、文件文字或簽章連結，工具參數只記名稱、格式、數字與長度。 |
 
 YAML 中的 `auth.required_scopes` 可要求每個 token 都必須帶有某個 scope（例如 `mcp:tools:invoke`）；`auth.audience` 則可在註冊的 resource URI 不是 `<base_url>/mcp` 的少數情況下覆寫推導值。
@@ -279,6 +280,17 @@ Morphyard 以離線方式驗證 MCP Gate 的 token，因此預設情況下，在
 3. **確認。** MCP Gate 的 Morphyard 頁面會顯示 *Tool approvals: enforced* 與**存取規則已執行**，你呼叫一次 tool 後約 10 秒內會出現在「工具呼叫」頁；`curl -s localhost:5055/health` 會看到 `tool_policy.state: feed`。
 
 要更新 hooks 檔的副本：把 MCP Gate 的 `examples/mcp_gate_hooks.py` 複製到 `src/auth/mcp_gate_hooks.py`，把它的 `tests/fixtures/tool_hash_vectors.json` 與 `tool_policy_vectors.json` 複製到 `tests/fixtures/mcp_gate/`，更新 `src/auth/tool_policy.py` 的 `HOOKS_SOURCE`，然後跑測試：測試會確認副本能算出每一筆標準向量。
+
+## 網頁應用程式
+
+網頁應用程式預定在 1.6 推出，目前只有它的 API（`/api/web`），還沒有頁面。預設開啟，設定 `MORPHYARD_WEB_ENABLED=false` 可關閉。
+
+- **開啟認證時**，它接受和 `/mcp` 相同的 MCP Gate token。同一個人在兩邊看到的檔案和工作是同一份。
+- **關閉認證時**，連得到伺服器的人都能使用，和 `/mcp` 一樣。每個瀏覽器會得到一個隨機 id，存在 HttpOnly cookie 裡，只看得到自己的檔案和工作。
+- **開啟 tool policy 時**，從網頁執行工具和用 MCP 呼叫同一個工具一樣，要通過核准、存取規則、scope 和配額檢查，也會回報給 MCP Gate。上傳和下載檔案不算呼叫工具，不計入配額，也不回報。
+- 檔案大小、暫存空間和工作數量沿用上面的限制。網頁只接受上傳的檔案，不接受網址。
+
+這個 API 在任何版本都可能改變，程式請使用 MCP 工具。
 
 ## 改名的變數
 
