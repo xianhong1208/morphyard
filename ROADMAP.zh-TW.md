@@ -33,6 +33,8 @@ lint、單元測試，並在 Docker image 裡用真正的引擎把每一條公�
 
 **1.5.0（2026-12-23），MCP Gate 工具政策、乾淨的日誌、官方 image。** 可選擇啟用：只有在 MCP Gate 核准的工具才會列出、才能呼叫，存取規則也會套用到每個 token。日誌檔不再包含檔案內容、密碼、文件文字或簽章連結。Docker image 發布到 Docker Hub，支援 amd64 與 arm64。
 
+**1.5.1（2026-12-24），Docker 不再使用 root。** Docker image 裡的伺服器改用一般使用者執行。舊日誌會自動刪除。開啟工具政策時，會套用 MCP Gate 1.7 的配額，並回報工具呼叫。
+
 細節見 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 接下來

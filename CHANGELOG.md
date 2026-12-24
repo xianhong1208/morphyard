@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.5.1] — 2026-12-24
+
+Docker: read "Check before updating" below first. At the first start, old log files beyond the newest few are deleted.
+
 ### Changed
 - The server in the Docker image runs as the user `morphyard` (uid 10001) instead of root. Existing volumes keep working: at start the container gives the data folder and `/app/logs` to that user. **Check before updating:** a file you mount yourself (such as `config.yaml`) must be readable by uid 10001; a bind-mounted data folder changes owner on the host; `--cap-drop ALL` now needs `--user 10001:10001`. See docs/configuration.md, "Docker user".
 

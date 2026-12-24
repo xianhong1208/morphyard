@@ -54,7 +54,7 @@ And `extract_text` on the same file returns Markdown for the model to read:
 
 ## What's new
 
-**1.5.0** (2026-12-23): the log files no longer hold uploaded files, passwords, document text or signed links. Earlier releases wrote them there, so **delete the old files in `logs/` after updating**. New and off by default: only tools approved in MCP Gate are listed and callable, with its access rules applied to each token. There is now an official Docker image, `tonyhuang1101/morphyard`. See the [CHANGELOG](CHANGELOG.md), and the [Roadmap](ROADMAP.md) for what comes next.
+**1.5.1** (2026-12-24): the server in the Docker image runs as a normal user instead of root; existing volumes keep working, but **read [Docker user](docs/configuration.md#docker-user) first if you mount your own files or use `--cap-drop ALL`**. Old log files are deleted automatically (the newest 3 per module are kept, `logging.backup_count`), and a failed start says why. With the MCP Gate tool policy on (off by default) and MCP Gate 1.7, its quotas apply, also to `pipeline` steps, and tool calls are reported to it without their arguments. If you update from before 1.5.0, delete the old files in `logs/`: they can hold documents and passwords. See [CHANGELOG](CHANGELOG.md); what comes next is in the [roadmap](ROADMAP.md).
 
 ## Key features
 
@@ -151,7 +151,7 @@ uv run python scripts/mcp_smoke.py
 
   The `/app/data` volume keeps stored files and the download-link signing key across container re-creates. To build the image yourself, run `docker build -t morphyard .` in a checkout.
 
-  After 1.5.0 the server in the container runs as the user `morphyard` (uid 10001) instead of root. A volume from 1.5.0 keeps working: its files are given to that user at start. See [Docker user](docs/configuration.md#docker-user) for bind mounts, `--user` and Kubernetes.
+  Since 1.5.1 the server in the container runs as the user `morphyard` (uid 10001) instead of root. A volume from 1.5.0 keeps working: its files are given to that user at start. See [Docker user](docs/configuration.md#docker-user) for bind mounts, `--user` and Kubernetes.
 
 - **Directly on the host** with `uv run python main.py`, as in the quick start.
 

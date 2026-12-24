@@ -151,7 +151,7 @@ r3 = await client.call_tool("pdf_compress", {"file_id": "<r2 的 file_id>"})
 
 ## Docker 使用者
 
-1.5.0 之後的版本，Docker image 裡的伺服器以使用者 `morphyard`（uid 與 gid 都是 10001）執行。容器啟動時仍是 root，但只用來把資料目錄（`MORPHYARD_DATA_DIR`，預設 `/app/data`）與 `/app/logs` 改為該使用者所有。
+從 1.5.1 起，Docker image 裡的伺服器以使用者 `morphyard`（uid 與 gid 都是 10001）執行。容器啟動時仍是 root，但只用來把資料目錄（`MORPHYARD_DATA_DIR`，預設 `/app/data`）與 `/app/logs` 改為該使用者所有。
 
 - **既有的 volume** 不必處理：1.5.0 以 root 寫入的檔案，會在第一次啟動時改變擁有者。之後要退回 1.5.0 也可以。
 - **Bind mount**（`-v ./data:/app/data`）在主機上的擁有者也會跟著改變，請使用沒有放其他東西的資料夾。

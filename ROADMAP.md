@@ -40,6 +40,8 @@ or fetch URLs a document links to, and never run macros.
 
 **1.5.0 (2026-12-23), MCP Gate tool policy, clean logs, official image.** Opt-in: only tools approved in MCP Gate are listed and callable, and its access rules apply to each token. The log files no longer hold file contents, passwords, document text or signed links. The Docker image is published on Docker Hub for amd64 and arm64.
 
+**1.5.1 (2026-12-24), Docker without root.** The server in the Docker image runs as a normal user. Old log files are deleted automatically. MCP Gate 1.7's quotas apply and tool calls are reported to it, when the tool policy is on.
+
 See [CHANGELOG.md](CHANGELOG.md) for the details.
 
 ## Next
