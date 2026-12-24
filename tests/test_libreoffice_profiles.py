@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 import pytest
+from processes import alive
 
 from src.domain.convert.engines import libreoffice
 from src.domain.convert.engines.base import CliEngine
@@ -47,14 +48,6 @@ def _age(path: Path, seconds: float) -> None:
     for p in (path, path / "user"):
         if p.exists():
             os.utime(p, (then, then))
-
-
-def _alive(pid: int) -> bool:
-    try:
-        with open(f"/proc/{pid}/stat") as f:
-            return f.read().split(") ", 1)[1][0] != "Z"
-    except (FileNotFoundError, ProcessLookupError):  # gone, possibly while being read
-        return False
 
 
 def _fake_run(behaviour):
@@ -216,9 +209,9 @@ async def test_a_timeout_kills_the_whole_process_tree(tmp_path):
     grandchild = int(pidfile.read_text())
     try:
         deadline = time.time() + 5
-        while time.time() < deadline and _alive(grandchild):
+        while time.time() < deadline and alive(grandchild):
             await asyncio.sleep(0.05)
-        assert not _alive(grandchild)
+        assert not alive(grandchild)
     except AssertionError:
         _kill_quietly(grandchild)  # still alive: do not leave it behind
         raise
@@ -238,9 +231,9 @@ async def test_a_cancelled_request_kills_the_whole_process_tree(tmp_path):
     grandchild = int(pidfile.read_text())
     try:
         deadline = time.time() + 5
-        while time.time() < deadline and _alive(grandchild):
+        while time.time() < deadline and alive(grandchild):
             await asyncio.sleep(0.05)
-        assert not _alive(grandchild)
+        assert not alive(grandchild)
     except AssertionError:
         _kill_quietly(grandchild)  # still alive: do not leave it behind
         raise

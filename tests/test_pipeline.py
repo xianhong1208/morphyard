@@ -19,6 +19,7 @@ import zipfile
 import pytest
 from fastmcp import Client, FastMCP
 from mcp_types import ResourceLink
+from processes import alive
 from pypdf import PdfReader, PdfWriter
 
 from src.domain import jobs as jobs_mod
@@ -438,14 +439,6 @@ class SleepEngine(CliEngine):
         raise NotImplementedError
 
 
-def _alive(pid: int) -> bool:
-    try:
-        with open(f"/proc/{pid}/stat") as f:
-            return f.read().split(") ")[1].split()[0] != "Z"
-    except OSError:
-        return False
-
-
 @pytest.mark.skipif(os.name != "posix", reason="process groups")
 async def test_cancel_stops_the_running_step(tmp_path, monkeypatch):
     """TC-PIPE-042: job_cancel on a pipeline whose second step runs an engine kills that
@@ -477,16 +470,16 @@ async def test_cancel_stops_the_running_step(tmp_path, monkeypatch):
                 break
             await asyncio.sleep(0.05)
         shell, child = (int(p) for p in pids.read_text().split())
-        assert _alive(shell) and _alive(child)
+        assert alive(shell) and alive(child)
         cancel = await client.call_tool("job_cancel", {"job_id": job_id})
         status = await client.call_tool("job_status", {"job_id": job_id})
     assert cancel.content[0].text.startswith(f"Cancelled job {job_id} (pipeline)")
     assert "was cancelled" in status.content[0].text
     for _ in range(40):
-        if not _alive(child):
+        if not alive(child):
             break
         await asyncio.sleep(0.05)
-    assert not _alive(shell) and not _alive(child)
+    assert not alive(shell) and not alive(child)
     assert runs == ["pdf_rotate", "pdf_compress"]
     assert jobs_mod.get_jobs().get(job_id, "anonymous").state == CANCELLED
     assert limiter_mod.get_limiter().active == 0
