@@ -10,6 +10,7 @@ Everything is in [`config/config.yaml`](../config/config.yaml) and reads environ
 | `MCP_GATE_URL` | `http://localhost:4568` | The MCP Gate that issues tokens (`auth.issuer`). Not used with `AUTH_ENABLED=false`. |
 | `MORPHYARD_BASE_URL` | `http://127.0.0.1:5055` | The address this server is reached at. The token audience is `<MORPHYARD_BASE_URL>/mcp` and must equal the service registered in MCP Gate; it also appears in the protected-resource metadata. |
 | `AUTH_ENABLED` | `true` | `true`: people and clients sign in with MCP Gate. `false`: Morphyard runs on its own, without sign-in. See [Who can use it](#who-can-use-it). |
+| `MORPHYARD_MCP_KEY` | empty | With `AUTH_ENABLED=false`: a key that `/mcp` then asks for. At least 16 letters, digits and `- . _ ~ + /`. See [A key for /mcp](#a-key-for-mcp). |
 | `MAX_INPUT_MB` | `50` | Per-file limit; also raises the MCP transport body limit (×1.5). |
 | `ENGINE_TIMEOUT` | engine default | Seconds per engine call, applied to every engine. Unset keeps each engine's own limit: LibreOffice 180, Pandoc 120, OCR 300, searchable PDF (`pdf_ocr`) 900. |
 | `MORPHYARD_MAX_CONCURRENT_CONVERSIONS` | CPUs, at most 8 | Conversions running at once, all engines together. See [Concurrent conversions](#concurrent-conversions). |
@@ -39,6 +40,7 @@ In the YAML, `auth.required_scopes` lets you demand a scope such as `mcp:tools:i
 | Settings | Web app | `/mcp` | Needs MCP Gate |
 |---|---|---|---|
 | `AUTH_ENABLED=false` | anyone who can reach the server | anyone who can reach the server | no |
+| `AUTH_ENABLED=false` and `MORPHYARD_MCP_KEY` set | anyone who can reach the server | with the key | no |
 | `AUTH_ENABLED=true` and `MORPHYARD_WEB_SIGN_IN=off` | anyone who can reach the server | with a token | yes |
 | `AUTH_ENABLED=true` (the default) | after signing in | with a token | yes |
 
@@ -46,6 +48,17 @@ In the YAML, `auth.required_scopes` lets you demand a scope such as `mcp:tools:i
 
 - **Files:** in the web app each browser sees only its own files and jobs. Over `/mcp` without a token everybody is the same person: they share jobs, stored files and the limits per person.
 - **Names:** where nobody signs in, Morphyard answers only at an IP address, at a local name (`localhost`, a name without a dot, or one ending in `.local`, `.internal` or `.home.arpa`) and at the names in `MORPHYARD_BASE_URL` and `MORPHYARD_PUBLIC_URL`. Any other name gets `421 host_not_allowed`. This keeps a website from pointing its own name at your server and using it through your browser. `/health` answers at any name. If you open Morphyard at a name such as `morphyard.example.com`, set `MORPHYARD_BASE_URL` to it.
+
+### A key for /mcp
+
+Without MCP Gate, `MORPHYARD_MCP_KEY` protects `/mcp` with one key. Make it with `openssl rand -hex 32`. Clients send it as `Authorization: Bearer <key>`; without it `/mcp` answers `401`.
+
+- **It protects `/mcp` only.** Whoever can reach the server can still convert files in the web app. `MORPHYARD_WEB_ENABLED=false` turns the web app off.
+- **Everybody with the key is the same person:** they share jobs, stored files and the limits per person. For several people, or to decide who may use which tool, use MCP Gate.
+- **The key travels as plain text over `http`.** On a network you do not trust, put Morphyard behind a proxy with `https`.
+- **To change it,** set a new value and restart. The old key stops working; stored files stay.
+- With the key set, `/mcp` answers at any host name. The rule about names above still holds for the web app.
+- Morphyard does not start if the key is set while `AUTH_ENABLED` is `true`, if it is too short, or if it is written into `config/config.yaml` instead of the environment.
 
 ## Concurrent conversions
 

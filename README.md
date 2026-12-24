@@ -103,6 +103,16 @@ docker run -d --name morphyard -p 5055:5055 -v morphyard-data:/app/data \
 
 In the web app each browser sees only its own files. Over `/mcp` without sign-in everybody is the same person and shares jobs and limits. Do not put a server without sign-in on the internet.
 
+**A key for `/mcp`.** To let only programs with a key use `/mcp`, make one and start Morphyard with it. The web app stays open to whoever can reach the port; `-e MORPHYARD_WEB_ENABLED=false` turns it off.
+
+```bash
+export MORPHYARD_MCP_KEY=$(openssl rand -hex 32)
+docker run -d --name morphyard -p 127.0.0.1:5055:5055 -v morphyard-data:/app/data \
+  -e AUTH_ENABLED=false -e MORPHYARD_MCP_KEY tonyhuang1101/morphyard:latest
+claude mcp add --transport http morphyard http://127.0.0.1:5055/mcp \
+  --header "Authorization: Bearer $MORPHYARD_MCP_KEY"
+```
+
 ## Sign-in with MCP Gate
 
 For several people, or to decide who may use which tool, add [MCP Gate](https://github.com/xianhong1208/MCP_Gate). Authentication is on by default, so leave `AUTH_ENABLED` out.
