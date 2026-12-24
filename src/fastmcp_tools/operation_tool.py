@@ -45,6 +45,8 @@ from typing import Annotated, Any
 from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.dependencies import get_access_token, get_context
+from fastmcp.tools import Tool
+from fastmcp.utilities.json_schema import dereference_refs
 from fastmcp.utilities.types import File
 from mcp_types import ResourceLink
 from pydantic import Field
@@ -598,5 +600,18 @@ def add_operation_tool(
     tool.__signature__ = inspect.Signature(params, return_annotation=returns)
     tool.__annotations__ = {p.name: p.annotation for p in params} | {"return": returns}
     if reply is Reply.REPORT:
-        return mcp.tool()(tool)
-    return mcp.tool(output_schema=None)(tool)
+        add_tool(mcp, tool)
+    else:
+        add_tool(mcp, tool, output_schema=None)
+    return tool
+
+
+def add_tool(mcp: FastMCP, function: Callable, **options: Any) -> None:
+    """Register ``function`` as an MCP tool whose schema has no ``$ref``.
+
+    FastMCP inlines them itself, but only in what ``tools/list`` sends. The tool policy hashes the
+    registered tool, so with a ``$ref`` left in, its hash differs from the one MCP Gate took from
+    ``tools/list``, and a tool approved there would stay hidden here.
+    """
+    tool = Tool.from_function(function, **options)
+    mcp.add_tool(tool.model_copy(update={"parameters": dereference_refs(tool.parameters)}))

@@ -28,6 +28,7 @@ from src.fastmcp_tools.operation_tool import (
     JOB_HINT,
     Reply,
     _upload_sources,
+    add_tool,
     current_owner,
     run_work_as_job,
     upload,
@@ -170,7 +171,7 @@ def register_pipeline_tool(mcp: FastMCP) -> None:
     tool.__doc__ = description
     tool.__signature__ = inspect.Signature(params, return_annotation=returns)
     tool.__annotations__ = {p.name: p.annotation for p in params} | {"return": returns}
-    mcp.tool(output_schema=None)(tool)
+    add_tool(mcp, tool, output_schema=None)
     logger.info("Pipeline tool registered")
 
 
