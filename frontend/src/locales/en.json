@@ -1,5 +1,5 @@
 {
-  "tagline": "Convert, merge and compress files",
+  "tagline": "Convert files and work on PDFs",
   "all_tools": "All tools",
   "other_language": "中文",
   "sign_out": "Sign out",
@@ -24,7 +24,13 @@
     "down": "Move {name} down",
     "uploading": "Uploading {name}",
     "unknown_format": "Unknown format",
-    "download": "Download {name}"
+    "download": "Download {name}",
+    "pages": "{count} pages",
+    "pages_one": "{count} page",
+    "download_all": "Download all {count}",
+    "download_one": "Download",
+    "chosen": "{count} chosen for the next tool",
+    "one_only": "Most tools take one file at a time. Choose just one to see them."
   },
   "trip": {
     "label": "Steps so far",
@@ -35,7 +41,7 @@
   },
   "map": {
     "label": "Tools",
-    "none": "No tool takes these files together. Remove some, or start over.",
+    "none": "No tool takes these files together. Choose fewer, or start over.",
     "none_one": "No tool here takes this kind of file.",
     "not_allowed": "You cannot use any tool yet. Ask the MCP Gate administrator to approve Morphyard's tools for you."
   },
@@ -52,11 +58,57 @@
       "target": "Convert to",
       "keep_layout": "Stop if the layout cannot be kept"
     },
+    "extract-text": {
+      "name": "Extract text",
+      "about": "Get the text of a document; scans are read with OCR"
+    },
+    "pdf-to-images": {
+      "name": "PDF to images",
+      "about": "Save each page as a picture",
+      "dpi_100": "100 DPI, small",
+      "dpi_150": "150 DPI, for screens",
+      "dpi_300": "300 DPI, for printing"
+    },
+    "images-to-pdf": {
+      "name": "Images to PDF",
+      "about": "Put pictures into one PDF, one per page",
+      "order": "Pages follow the files from top to bottom."
+    },
     "merge": {
       "name": "Merge",
       "about": "Join several PDFs into one",
       "order": "Files are joined from top to bottom.",
       "bookmarks": "Add a bookmark for each file"
+    },
+    "split": {
+      "name": "Split",
+      "about": "Cut a PDF into several files",
+      "each": "Pages in each file",
+      "parts": "{pages} pages make {count} files.",
+      "parts_one": "{pages} pages make {count} file."
+    },
+    "extract-pages": {
+      "name": "Take out pages",
+      "about": "Keep only the pages you need"
+    },
+    "delete-pages": {
+      "name": "Delete pages",
+      "about": "Remove the pages you do not want"
+    },
+    "reorder": {
+      "name": "Reorder pages",
+      "about": "Put the pages in a new order",
+      "order": "New order",
+      "how": "List every page once, for example 3,1,2,4-10.",
+      "reverse": "Last page first"
+    },
+    "rotate": {
+      "name": "Rotate",
+      "about": "Turn pages that lie on their side",
+      "degrees": "Turn",
+      "by_90": "Right 90°",
+      "by_180": "Upside down 180°",
+      "by_270": "Left 90°"
     },
     "compress": {
       "name": "Compress",
@@ -68,12 +120,91 @@
       "balanced_about": "Images at 150 DPI. Good for email.",
       "small": "Smallest",
       "small_about": "Images at 96 DPI, visibly softer."
+    },
+    "watermark": {
+      "name": "Watermark",
+      "about": "Put a text or a picture across the pages",
+      "kind": "Watermark",
+      "text": "Text",
+      "image": "Picture (PNG or JPG)",
+      "example": "For example: Draft",
+      "size": "Text size",
+      "color": "Colour",
+      "scale": "Picture size",
+      "opacity": "Strength",
+      "diagonal": "Corner to corner",
+      "center": "Centre",
+      "tiled": "All over the page"
+    },
+    "page-numbers": {
+      "name": "Page numbers",
+      "about": "Add page numbers, a header or a footer",
+      "format": "Page number",
+      "words": "Page {page} of {total}",
+      "none": "None",
+      "first": "Start with",
+      "header": "Header text",
+      "footer": "Footer text",
+      "skip_first": "Leave the first page as it is"
+    },
+    "protect": {
+      "name": "Protect",
+      "about": "Set a password or limit what readers can do",
+      "open_about": "Needed to open the file. Leave empty if anyone may open it.",
+      "allowed": "Readers may",
+      "print": "Print",
+      "copy": "Copy text and images",
+      "modify": "Change the document",
+      "annotate": "Add comments",
+      "fill": "Fill in forms",
+      "owner": "Owner password",
+      "owner_about": "Lifts the limits later. It must differ from the open password.",
+      "keep": "Keep the passwords somewhere safe. They cannot be recovered."
+    },
+    "unlock": {
+      "name": "Unlock",
+      "about": "Remove a password you know",
+      "password": "Current password",
+      "which": "Use the owner password if the file limits what readers can do."
+    },
+    "info": {
+      "name": "Document details",
+      "about": "See the author, title and hidden data of a PDF",
+      "when": "Only for a PDF that needs a password to open."
+    },
+    "clean": {
+      "name": "Remove details",
+      "about": "Take out the author and hidden data",
+      "always": "The author, title, dates and other document details are removed.",
+      "also": "Also remove",
+      "authors": "Names on comments",
+      "attachments": "Attached files",
+      "scripts": "Scripts (some forms may stop calculating)"
+    },
+    "inspect": {
+      "name": "Check a file",
+      "about": "See its format, pages and what it converts to"
     }
   },
   "options": {
     "name": "File name",
     "name_default": "Chosen for you if left empty",
-    "none": "This tool has no settings."
+    "none": "This tool has no settings.",
+    "image_format": "Picture format",
+    "resolution": "Resolution",
+    "pages": "Pages",
+    "pages_all": "All pages",
+    "pages_how": "For example 1-3,7 or 10- for page 10 to the end.",
+    "page_count": "This PDF has {count} pages.",
+    "page_count_one": "This PDF has {count} page.",
+    "paper": "Page size",
+    "paper_fit": "Same as the picture",
+    "orientation": "Direction",
+    "orientation_auto": "Automatic",
+    "orientation_portrait": "Upright",
+    "orientation_landscape": "Sideways",
+    "position": "Position",
+    "open_password": "Open password"
   },
   "formats": {
     "documents": "Documents",
@@ -91,11 +222,11 @@
     "running": "Working, {seconds} s"
   },
   "obstacles": {
-    "no_file": "Add at least {count} files to continue.",
-    "no_file_one": "Add a file to continue.",
-    "too_few": "This tool needs at least {count} files. Add another one.",
-    "too_many": "This tool takes at most {count} files. Remove some.",
-    "too_many_one": "This tool takes one file at a time. Remove the others.",
+    "no_file": "Add or choose at least {count} files to continue.",
+    "no_file_one": "Add or choose a file to continue.",
+    "too_few": "This tool needs at least {count} files. Add or choose another one.",
+    "too_many": "This tool takes at most {count} files. Choose fewer.",
+    "too_many_one": "This tool takes one file at a time. Choose just one.",
     "wrong_format": "This tool cannot use {name}.",
     "wrong_format_pdf": "This tool works on PDFs, and {name} is not one. Convert it to PDF first.",
     "needs_scope": "Your account may not run this tool yet. It needs the permission {scope} in MCP Gate."
@@ -103,7 +234,10 @@
   "notices": {
     "layout_reflowed": "Text and images were kept, but the layout, fonts and tables were rebuilt. Check the result before you use it. Images from the original may be collected at the end.",
     "intermediate_format": "The file went through another format on the way, so small styling details may differ.",
-    "already_small": "This PDF was already compact, so it was left as it is."
+    "already_small": "This PDF was already compact, so it was left as it is.",
+    "not_encrypted": "This PDF has no password and no limits, so there is nothing to unlock.",
+    "nothing_removed": "There were no details to remove.",
+    "lower_resolution": "Very large pages were saved at a lower resolution."
   },
   "sign_in": {
     "title": "Sign in to Morphyard",
@@ -162,5 +296,60 @@
     "sign_in_failed": "The sign-in did not work. Start again.",
     "client_not_approved": "An MCP Gate administrator has to approve \"Morphyard web app\" before anyone can sign in.",
     "mcp_gate_sign_in_unavailable": "Signing in on MCP Gate's page is not possible at this address. Use a personal access token."
+  },
+  "places": {
+    "top-left": "Top left",
+    "top-center": "Top centre",
+    "top-right": "Top right",
+    "bottom-left": "Bottom left",
+    "bottom-center": "Bottom centre",
+    "bottom-right": "Bottom right"
+  },
+  "problems": {
+    "pages_empty": "Fill in which pages.",
+    "pages_syntax": "\"{entry}\" is not a page or a range. Write pages like 1-3,7.",
+    "pages_range": "\"{entry}\" is outside this PDF, which has {total} pages.",
+    "pages_backwards": "\"{entry}\" runs backwards. Put the smaller number first.",
+    "pages_all": "This would delete every page. Leave at least one.",
+    "order_empty": "Fill in the new order.",
+    "order_repeats": "Listed more than once: {pages}.",
+    "order_misses": "Not listed yet: {pages}.",
+    "whole_number": "Fill in a whole number.",
+    "too_many_parts": "This would make more than {most} files. Use at least {least} pages in each.",
+    "too_many_images": "At most {most} pages at a time. Choose fewer pages.",
+    "watermark_text": "Fill in the watermark text.",
+    "watermark_image": "Choose a picture.",
+    "image_too_large": "The picture may be at most {mb} MB.",
+    "text_too_long": "The text may be at most {most} characters.",
+    "nothing_to_add": "Choose a page number, a header or a footer.",
+    "password": "Fill in the password.",
+    "owner_password": "Limits need an owner password.",
+    "same_passwords": "The two passwords must be different."
+  },
+  "answer": {
+    "title": "Result",
+    "no_text": "No text was found.",
+    "copy": "Copy",
+    "locked": "This PDF needs its password before its details can be read.",
+    "nothing": "None",
+    "yes": "Yes",
+    "no": "No",
+    "format": "Format",
+    "pages": "Pages",
+    "converts_to": "Converts to",
+    "author": "Author",
+    "subject": "Subject",
+    "keywords": "Keywords",
+    "creator": "Made with",
+    "producer": "PDF made by",
+    "creationdate": "Created",
+    "moddate": "Changed",
+    "version": "PDF version",
+    "encrypted": "Encrypted",
+    "restricted": "Limits for readers",
+    "commenters": "People who commented",
+    "attachments": "Attached files",
+    "scripts": "Scripts",
+    "document_title": "Title"
   }
 }

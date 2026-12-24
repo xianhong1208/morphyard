@@ -10,7 +10,7 @@ import Trip from './components/Trip.jsx'
 import { Language, readLanguage, storeLanguage, translate } from './i18n.js'
 import { follow, go, usePath } from './router.js'
 import { toolBySlug } from './tools.js'
-import { EMPTY, tripReducer } from './trip.js'
+import { EMPTY, chosen, tripReducer } from './trip.js'
 
 /** The error a failed sign-in brings back in the address; read once, then taken out of it. */
 function takeSignInError() {
@@ -31,6 +31,7 @@ export default function App() {
   const [trip, dispatch] = useReducer(tripReducer, EMPTY)
   const [uploads, setUploads] = useState([])       // {id, name, done}
   const [run, setRun] = useState(null)             // {tool, job}
+  const [answer, setAnswer] = useState(null)       // {of, report, notices}: from a tool that made no file
   const [problem, setProblem] = useState(signInError)
   const [dragging, setDragging] = useState(false)
   const stop = useRef(null)
@@ -39,6 +40,8 @@ export default function App() {
 
   const slug = path.match(/^\/tools\/([^/]+)\/?$/)?.[1]
   const tool = slug && toolBySlug(slug)
+  const files = chosen(trip)
+  const question = `${slug} ${files.map((f) => f.file_id)}`
   const signedOut = session?.sign_in_required && !session.user
 
   /** Show an error; one that says the session is over leads to the sign-in page. */
@@ -107,14 +110,16 @@ export default function App() {
   }, [catalog, run, addFiles])
 
   async function start(toRun, options) {
-    const { files } = trip
     stop.current = new AbortController()
     setProblem(null)
+    setAnswer(null)
     setRun({ tool: toRun, job: null })
     try {
       const job = await api.runTool(toRun.name, options, files, (now) => setRun({ tool: toRun, job: now }),
                                     stop.current.signal)
-      if (job.status === 'completed') {
+      if (job.status === 'completed' && !job.result.files.length) {
+        setAnswer({ of: question, report: job.result.report, notices: job.result.notices })
+      } else if (job.status === 'completed') {
         dispatch({ type: 'arrive', tool: toRun.name, files: job.result.files,
                    notices: job.result.notices, from: files })
         go('/')
@@ -172,14 +177,15 @@ export default function App() {
         {started
           ? <>
               <Files trip={trip} uploads={uploads} dispatch={dispatch} onFiles={addFiles} onClear={clear} locked={Boolean(run)} />
-              <Trip trip={trip} next={run?.tool ?? tool} />
+              <Trip trip={trip} next={run?.tool ?? tool} locked={Boolean(run)} onVisit={(stop) => { setProblem(null); dispatch({ type: 'visit', stop }) }} />
             </>
           : !tool && <Start limits={catalog.limits} onFiles={addFiles} />}
         {tool
-          ? <Station key={`${tool.slug} ${trip.files[0]?.file_id}`} tool={tool} offer={offers[tool.name]}
-              files={trip.files} conversions={catalog.conversions} limits={catalog.limits} run={run} busy={busy}
+          ? <Station key={offers[tool.name].max_files > 1 ? tool.slug : `${tool.slug} ${files[0]?.file_id}`} tool={tool} offer={offers[tool.name]}
+              files={files} conversions={catalog.conversions} limits={catalog.limits} run={run} busy={busy}
+              answer={answer?.of === question ? answer : null}
               started={started} onFiles={addFiles} onRun={(options) => start(tool, options)} onCancel={() => stop.current.abort()} />
-          : <Map offers={offers} files={trip.files} conversions={catalog.conversions} />}
+          : <Map offers={offers} files={files} conversions={catalog.conversions} />}
       </>
     )
   }

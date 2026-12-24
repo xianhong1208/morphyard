@@ -364,6 +364,7 @@ class KeptResult:
     report: Any = None
     memory: OpResult | None = None
     notices: list[str] = field(default_factory=list)  # OpResult.notices, for the web app
+    pages: list[int | None] = field(default_factory=list)  # per file, for the web app
 
 
 async def _keep_job_result(reply: "Reply", job: Job, result: OpResult) -> KeptResult:

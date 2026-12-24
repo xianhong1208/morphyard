@@ -284,7 +284,7 @@ To update the copy of the hooks file, copy MCP Gate's `examples/mcp_gate_hooks.p
 
 ## Web app
 
-Open Morphyard's address in a browser: drop files, choose a tool, download the result or go on with it in the next tool. Each tool has its own address, such as `/tools/convert`. The pages are in English and Traditional Chinese; the first visit follows the browser's language. Convert, merge and compress have a page so far; the other tools follow in 1.6.
+Open Morphyard's address in a browser: drop files, choose a tool, download the result or go on with it in the next tool. Each tool has its own address, such as `/tools/convert`. The pages are in English and Traditional Chinese; the first visit follows the browser's language. Every MCP tool that works on a file has a page (18 of them). You can go back to the result of any earlier step until the files are deleted or the page is reloaded.
 
 The web app is on by default. `MORPHYARD_WEB_ENABLED=false` turns off the pages and their API, `/api/web`. The service page with the version and the notes for AI clients is at `/about`, and also at `/` while the web app is off.
 
