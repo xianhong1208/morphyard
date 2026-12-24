@@ -21,7 +21,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from src.api.web.caller import Caller
 from src.auth.tool_policy import listed_tools, run_tool_call
+from src.domain.convert import pdfops
 from src.domain.convert.limiter import ServerBusyError
+from src.domain.convert.types import ConversionFailedError
 from src.domain.exceptions import DomainException
 from src.domain.files import NewFile, get_runtime, keep_results
 from src.domain.jobs import COMPLETED, FAILED, Job, get_jobs
@@ -110,6 +112,7 @@ async def _keep(job: Job, result: OpResult) -> KeptResult:
            for f in result.files]
     kept = await asyncio.to_thread(keep_results, runtime.store, runtime.signer, job.owner, new)
     return KeptResult(summary=result.summary, report=result.report, notices=result.notices, kept=kept,
+                      pages=[await page_count(f.fmt, f.data) for f in result.files],
                       outputs=[(f.fmt, f.name, len(f.data)) for f in result.files])
 
 
@@ -155,9 +158,20 @@ def unavailable(tool: str) -> DomainException:
     return DomainException("This tool is not available on this server.", "tool_not_available")
 
 
+async def page_count(fmt: str | None, data: bytes) -> int | None:
+    """The pages of a PDF; None for another format, and for a PDF that cannot be opened (damaged, or
+    it needs a password): the tool that gets it says what is wrong."""
+    if fmt != "pdf":
+        return None
+    try:
+        return await pdfops.page_count(data)
+    except ConversionFailedError:
+        return None
+
+
 def file_view(file_id: str, name: str, fmt: str | None, mime: str, size: int,
-              expires_at: float) -> dict[str, Any]:
-    return {"file_id": file_id, "name": name, "format": fmt, "mime": mime, "size": size,
+              expires_at: float, pages: int | None) -> dict[str, Any]:
+    return {"file_id": file_id, "name": name, "format": fmt, "mime": mime, "size": size, "pages": pages,
             "expires_at": int(expires_at), "download": f"/api/web/files/{file_id}/content"}
 
 
@@ -169,8 +183,8 @@ def job_view(job: Job) -> dict[str, Any]:
         view["result"] = {
             "summary": kept.summary, "report": kept.report, "notices": kept.notices,
             "files": [file_view(k.meta.file_id, k.meta.name, fmt, k.meta.mime, k.meta.size,
-                                k.meta.expires_at)
-                      for k, (fmt, _, _) in zip(kept.kept, kept.outputs)],
+                                k.meta.expires_at, pages)
+                      for k, (fmt, _, _), pages in zip(kept.kept, kept.outputs, kept.pages)],
         }
     elif job.state == FAILED:
         view["error"] = _error_view(job.error)

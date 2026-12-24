@@ -73,6 +73,7 @@ async def _pdf_to_images(call: OpCall) -> OpResult:
     fmt = rendered.fmt
     count = len(rendered.images)
     notes = ""
+    notices = ["lower_resolution"] if rendered.lowered else []
     if rendered.lowered:
         listed = ", ".join(f"page {p} at {d} DPI" for p, d in rendered.lowered.items())
         notes = (f"\nLarge pages were rendered at a lower resolution to stay under "
@@ -84,7 +85,7 @@ async def _pdf_to_images(call: OpCall) -> OpResult:
         return OpResult(
             summary=f"Rendered page {number} of {rendered.total_pages} as {fmt.upper()} at "
                     f"{rendered.dpi} DPI, {len(blob) / 1024:.1f} KB.{notes}",
-            files=[OutputFile(blob, fmt, name)],
+            files=[OutputFile(blob, fmt, name)], notices=notices,
         )
 
     width = max(2, len(str(rendered.total_pages)))
@@ -97,7 +98,7 @@ async def _pdf_to_images(call: OpCall) -> OpResult:
         summary=f"Rendered {count} of {rendered.total_pages} pages as {fmt.upper()} at "
                 f"{rendered.dpi} DPI into one ZIP ({len(archive) / 1024:.1f} KB): {first} "
                 f"... {last}, one image per page in the order requested.{notes}",
-        files=[OutputFile(archive, "zip", f"{source.name}_pages")],
+        files=[OutputFile(archive, "zip", f"{source.name}_pages")], notices=notices,
     )
 
 

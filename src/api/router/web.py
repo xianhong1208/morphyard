@@ -27,13 +27,15 @@ from pydantic import ValidationError
 from src.api.router.files import attachment_headers
 from src.api.router.uploads import receive_file
 from src.api.web.caller import Caller, web_caller
-from src.api.web.runs import RunRequest, file_view, job_view, list_tools, start_run
+from src.api.web.runs import RunRequest, file_view, job_view, list_tools, page_count, start_run
 from src.domain.convert import service
-from src.domain.convert.pdf_pages import MAX_WATERMARK_IMAGE_MB
+from src.domain.convert.pdf_images import MAX_RENDER_PAGES
+from src.domain.convert.pdf_pages import MAX_TEXT_CHARS, MAX_WATERMARK_IMAGE_MB
 from src.domain.convert.registry import conversion_targets
 from src.domain.exceptions import DomainException
 from src.domain.files import PendingUpload, StoredFile, get_runtime, new_file_id, safe_name
 from src.domain.jobs import get_jobs
+from src.domain.operations.pdf_basic_ops import MAX_SPLIT_FILES
 from src.domain.operations.sources import UnknownFileError
 from src.fastmcp_tools.file_inputs import MAX_CALL_MB
 from src.log import get_api_logger
@@ -65,6 +67,10 @@ async def tools(caller: WebCaller, response: Response):
             "max_call_mb": MAX_CALL_MB,
             "max_jobs": jobs.settings.max_per_owner,
             "keep_sec": runtime.store.default_ttl_sec,
+            "max_split_files": MAX_SPLIT_FILES,
+            "max_render_pages": MAX_RENDER_PAGES,
+            "max_watermark_image_mb": MAX_WATERMARK_IMAGE_MB,
+            "max_text_chars": MAX_TEXT_CHARS,
         },
     }
 
@@ -84,13 +90,15 @@ async def upload(caller: WebCaller, request: Request, response: Response):
     stored = await receive_file(request, get_runtime(), pending, allowed_by="this server")
     if not isinstance(stored, StoredFile):
         return stored
-    fmt = await asyncio.to_thread(_format_of, stored)
-    return file_view(stored.file_id, stored.name, fmt, stored.mime, stored.size, stored.expires_at)
+    data = await asyncio.to_thread(_read, stored)
+    fmt = await asyncio.to_thread(service.format_of, data, stored.name, stored.mime)
+    return file_view(stored.file_id, stored.name, fmt, stored.mime, stored.size, stored.expires_at,
+                     await page_count(fmt, data))
 
 
-def _format_of(stored: StoredFile) -> str | None:
+def _read(stored: StoredFile) -> bytes:
     with get_runtime().store.open(stored.file_id) as f:
-        return service.format_of(f.read(), stored.name, stored.mime)
+        return f.read()
 
 
 @router.get("/files/{file_id}/content")

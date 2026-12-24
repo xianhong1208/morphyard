@@ -14,6 +14,7 @@ from PIL import Image
 from starlette.testclient import TestClient
 from test_web_api import (  # noqa: F401 - fixtures
     BASE_URL,
+    FILE_TOOLS,
     browser,
     finish,
     open_app,
@@ -22,8 +23,11 @@ from test_web_api import (  # noqa: F401 - fixtures
     upload,
 )
 
-from src.domain.exceptions import _HTTP_STATUS_BY_ERROR_CODE
-from src.domain.operations import convert_ops
+from src.domain.exceptions import _HTTP_STATUS_BY_ERROR_CODE, DomainException
+from src.domain.convert.pdf_images import RenderedPages
+from src.domain.convert.pdf_pages import parse_page_order
+from src.domain.convert.pdfops import parse_page_range
+from src.domain.operations import convert_ops, pdf_image_ops
 from src.domain.operations.convert_ops import FIDELITY_LOSSY
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -154,3 +158,69 @@ def test_tc_wpg_009_a_conversion_passes_its_notice_on(browser, monkeypatch):  # 
     monkeypatch.setattr(convert_ops, "fidelity_notice", lambda plan: "layout_reflowed")
     done = finish(browser, start(browser, "convert_document", [png], options))
     assert done["result"]["notices"] == ["layout_reflowed"]
+
+
+PAGE_CASES = json.loads((ROOT / "tests/fixtures/page_ranges.json").read_text("utf-8"))
+
+
+@pytest.mark.parametrize("parse, case", [
+    *((parse_page_range, c) for c in PAGE_CASES["ranges"]),
+    *((parse_page_order, c) for c in PAGE_CASES["orders"])], ids=lambda v: v.get("text") if isinstance(v, dict) else "")
+def test_tc_wpg_010_page_ranges_mean_what_the_page_says(parse, case):
+    """The page checks ranges before a run; frontend/tests/pages.test.mjs reads the same cases."""
+    if case["pages"] is None:
+        with pytest.raises(DomainException):
+            parse(case["text"], case["total"])
+    else:
+        assert [p + 1 for p in parse(case["text"], case["total"])] == case["pages"]
+
+
+def test_tc_wpg_011_files_say_how_many_pages_they_have(browser):  # noqa: F811
+    assert upload(browser, _image("PNG"), "a.png")["pages"] is None
+    assert upload(browser, b"%PDF-1.4 broken", "a.pdf")["pages"] is None
+    three = upload(browser, pdf(3))
+    assert three["pages"] == 3
+    parts = finish(browser, start(browser, "pdf_split", [three["file_id"]], {"pages_per_file": 2}))
+    assert [f["pages"] for f in parts["result"]["files"]] == [2, 1]
+    locked = finish(browser, start(browser, "pdf_protect", [three["file_id"]], {"password": "x"}))
+    assert locked["status"] == "completed" and locked["result"]["files"][0]["pages"] is None
+
+
+def test_tc_wpg_012_nothing_to_unlock_or_remove_is_said(browser):  # noqa: F811
+    plain = upload(browser, pdf())["file_id"]
+    unlocked = finish(browser, start(browser, "pdf_unlock", [plain], {"password": "x"}))["result"]
+    assert (unlocked["notices"], unlocked["files"]) == (["not_encrypted"], [])
+    first = finish(browser, start(browser, "pdf_strip_metadata", [plain]))["result"]
+    assert first["notices"] == []
+    again = finish(browser, start(browser, "pdf_strip_metadata", [first["files"][0]["file_id"]]))["result"]
+    assert again["notices"] == ["nothing_removed"] and len(again["files"]) == 1
+
+
+def test_tc_wpg_013_every_notice_and_tool_has_words_and_a_page():
+    """Notice codes are literals in src/domain/operations; the tools' names are in tools.js."""
+    source = "".join(p.read_text("utf-8") for p in (ROOT / "src/domain/operations").glob("*_ops.py"))
+    codes = {c for part in re.findall(r"notices ?= ?(.*)", source) for c in re.findall(r'"(\w+)"', part)}
+    codes |= {convert_ops.LAYOUT_REFLOWED, convert_ops.INTERMEDIATE_FORMAT}
+    assert codes >= {"already_small", "not_encrypted", "nothing_removed", "lower_resolution"}
+    for words in LOCALES.values():
+        assert codes == set(words["notices"])
+    pages = re.findall(r"^    name: '(\w+)'", (ROOT / "frontend/src/tools.js").read_text("utf-8"), re.M)
+    assert sorted(pages) == sorted(FILE_TOOLS)
+
+
+@pytest.mark.parametrize("lowered, notices", [({}, []), ({1: 90}, ["lower_resolution"])])
+def test_tc_wpg_014_images_below_the_asked_resolution_are_said(browser, monkeypatch, lowered, notices):  # noqa: F811
+    # The rendering itself needs Poppler and is tested in test_pdf_images.py.
+    async def render_pages(*_):
+        return RenderedPages(fmt="png", dpi=150, images=[(1, _image("PNG"))], lowered=lowered, total_pages=1)
+
+    monkeypatch.setattr(pdf_image_ops.pdf_images, "render_pages", render_pages)
+    done = finish(browser, start(browser, "pdf_to_images", [upload(browser, pdf())["file_id"]]))
+    assert done["result"]["notices"] == notices
+
+
+def test_tc_wpg_015_the_page_gets_every_limit_it_reads(browser):  # noqa: F811
+    source = "".join(p.read_text("utf-8") for p in (ROOT / "frontend/src").rglob("*.js*") if p.suffix != ".json")
+    read = set(re.findall(r"\blimits\.(\w+)", source))
+    assert {"max_split_files", "max_render_pages"} <= read
+    assert read <= set(browser.get("/api/web/tools").json()["limits"])

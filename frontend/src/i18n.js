@@ -15,12 +15,12 @@ const find = (words, key) => key.split('.').reduce((at, part) => at?.[part], wor
 
 /**
  * The text for `key` with {name} filled in. A `count` of 1 uses `<key>_one` where there is one.
- * Undefined when there is no such key.
+ * A {name} without a value stays as it is. Undefined when there is no such key.
  */
 export function translate(language, key, values = {}) {
   const words = LANGUAGES[language]
   const text = (values.count === 1 ? find(words, `${key}_one`) : undefined) ?? find(words, key)
-  return text?.replace(/\{(\w+)\}/g, (_, name) => values[name])
+  return text?.replace(/\{(\w+)\}/g, (slot, name) => values[name] ?? slot)
 }
 
 export function readLanguage() {

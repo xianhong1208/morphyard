@@ -162,7 +162,8 @@ async def _unlock(call: OpCall) -> OpResult:
         data = await pdf_secure.unlock_pdf(source.data, call.args.password)
     if data is None:
         # Nothing to do: a note and no file
-        return OpResult(summary="This PDF is not encrypted; there is nothing to unlock.")
+        return OpResult(summary="This PDF is not encrypted; there is nothing to unlock.",
+                        notices=["not_encrypted"])
     return OpResult(
         summary="Unlocked: the returned copy has no password and no permission restrictions.",
         files=[OutputFile(data, "pdf", f"{source.name}_unlocked")],
@@ -230,7 +231,8 @@ async def _strip(call: OpCall) -> OpResult:
     done = ", ".join(f"{k.replace('_', ' ')}: {v}" for k, v in r.removed.items() if v)
     summary = ("Metadata removed (" + (done or "there was nothing to remove") + "). "
                f"Size {_kb(len(source.data))} -> {_kb(len(r.data))}.")
-    return OpResult(summary=summary, files=[OutputFile(r.data, "pdf", f"{source.name}_clean")])
+    return OpResult(summary=summary, files=[OutputFile(r.data, "pdf", f"{source.name}_clean")],
+                    notices=[] if done else ["nothing_removed"])
 
 
 register(Operation(

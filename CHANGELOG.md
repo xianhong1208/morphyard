@@ -7,7 +7,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
-- A web app at the server's address: drop files, choose a tool, download the result or go on with it in the next tool. Convert, merge and compress have a page; the pages are in English and Traditional Chinese. **The service page that was at `/` is now at `/about`.**
+- A web app at the server's address: drop files, choose a tool, download the result or go on with it in the next tool. All 18 tools that work on a file have a page, and you can go back to an earlier step. The pages are in English and Traditional Chinese. **The service page that was at `/` is now at `/about`.**
 - The web app's API, under `/api/web`: list the file tools with their options, upload a file, run a tool as a job, download the result. The web app is on by default and follows `AUTH_ENABLED`: with authentication on people sign in; with it off, anyone who can reach the server can use it and each browser sees only its own files. MCP Gate's approvals, access rules, scopes, quotas and call reports apply to web runs. **`MORPHYARD_WEB_ENABLED=false` turns it off.** See docs/configuration.md, "Web app".
 - Sign-in for the web app: on MCP Gate's own page when Morphyard's public address is `https` or `localhost`, or with a pasted token anywhere. Morphyard registers itself with MCP Gate, and no token reaches the browser. `MORPHYARD_WEB_SIGN_IN=off` opens the web app without sign-in while `/mcp` keeps asking for tokens.
 
