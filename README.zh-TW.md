@@ -54,7 +54,7 @@ LINK  https://morphyard.example/files/f_o2UZNq6ujcit_LQkGJ6Rcg/report.pdf?exp=�
 
 ## 最新消息
 
-**1.5.1**（2026-12-24）：Docker image 裡的伺服器改用一般使用者執行，不再是 root。既有的 volume 可以直接沿用，但**如果你有自己掛載的檔案，或使用 `--cap-drop ALL`，請先看 [Docker 使用者](docs/configuration.zh-TW.md#docker-使用者)**。舊日誌會自動刪除（每個模組保留最新 3 份，由 `logging.backup_count` 設定），啟動失敗時會顯示原因。開啟 MCP Gate 工具政策（預設關閉）並搭配 MCP Gate 1.7 時，會套用它的配額（`pipeline` 的步驟也算），並回報工具呼叫，不含參數。從 1.5.0 之前的版本更新時，請刪除 `logs/` 裡的舊檔案，裡面可能有文件與密碼。詳見 [CHANGELOG](CHANGELOG.md)，接下來的計畫見[發展路線圖](ROADMAP.zh-TW.md)。
+**1.6.0**（2026-12-24）：新增網頁應用程式。開啟伺服器的網址，拖入檔案，從 18 個工具中選一個，結果可以直接交給下一個工具，有英文與繁體中文。使用者透過 MCP Gate 或 token 登入；不接 MCP Gate 也能獨立使用，[一個 Docker 指令](#快速開始)就能開始。**更新前請注意：** 服務介紹頁從 `/` 搬到 `/about`。如果你關閉認證，又用網域名稱開啟 Morphyard，請把 `MORPHYARD_BASE_URL` 設成那個網址，其他名稱現在會被拒絕；這修補了一個漏洞，先前惡意網站可以透過你的瀏覽器連到這樣的伺服器。從 1.5.1 之前的版本更新時，也請先看 [Docker 使用者](docs/configuration.zh-TW.md#docker-使用者)。詳見 [CHANGELOG](CHANGELOG.md)，接下來的計畫見[發展路線圖](ROADMAP.zh-TW.md)。
 
 ## 主要特色
 
