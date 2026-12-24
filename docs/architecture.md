@@ -106,7 +106,17 @@ The dependency footprint differs more than the speed: `markitdown[all]` pulls in
 
 ### Scanned-PDF fallback
 
-When firecrawl meets a PDF without a text layer it raises `UnsupportedError: ... OCR is required`. The service catches this and hands the file to the OCR engine: `pdftoppm` rasterises pages to PNG at 150 DPI (`RASTER_DPI`), Tesseract recognises each page, and output stops at `MAX_OCR_PAGES = 30` with an explicit truncation notice in the returned text.
+When firecrawl meets a PDF without a text layer it raises `UnsupportedError: ... OCR is required`. The service catches this and hands the file to the OCR engine: `pdftoppm` rasterises pages to PNG at 150 DPI (`RASTER_DPI`), Tesseract recognises each page (see below), and output stops at `MAX_OCR_PAGES = 30` with an explicit truncation notice in the returned text.
+
+### How a page is read
+
+Scanned pages and images go through the same steps (`_recognize` in `engines/ocr.py`):
+
+1. Tesseract reads the page as one column (`--psm 4`), straight across, which keeps the rows of tables and forms together.
+2. The word positions from that run show whether the page has text in columns: at least three lines split by a wide gap, with pieces at least 8 word heights wide. Table cells are narrower.
+3. Only a page with text in columns is read again with Tesseract's automatic layout (`--psm 3`), which follows the columns.
+
+Neither mode works for every page. Automatic layout drops or reorders the cells of tables without lines; one-column mode mixes the columns of an article. `pdf_ocr` always uses one-column mode, because there the text lies over the image and its order matters less.
 
 ## Input / output contract
 

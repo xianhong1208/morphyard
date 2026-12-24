@@ -63,7 +63,7 @@ LINK  https://morphyard.example/files/f_o2UZNq6ujcit_LQkGJ6Rcg/report.pdf?exp=�
 - **PDF 頁面工具。** 依序合併多個 PDF，每個檔案一個書籤；刪除頁面；重排頁序（每頁都必須列出一次，不會不小心遺失頁面）；加上文字或圖片浮水印（置中、對角線或平鋪，可設透明度、顏色與角度）；加上頁碼（`{page} / {total}`）、頁首與頁尾。浮水印與頁碼依讀者看到的方向擺正，頁面大小不一或有旋轉的頁面也一樣；中文以內嵌字型繪製。
 - **可搜尋的 PDF。** `pdf_ocr` 在掃描頁加上看不見的文字層，之後就能搜尋與複製：支援繁體中文、簡體中文與英文，每次最多 100 頁掃描頁。頁面看起來和原本一樣，回覆會列出沒有找到文字的頁面。
 - **PDF 壓縮、密碼與中繼資料。** `pdf_compress` 縮小 PDF（無損重整，或在 `balanced` / `small` 等級把圖片降解析度並重新編碼），並回報前後大小；`pdf_protect` 以 AES-256 設定開啟密碼，以及／或由擁有者密碼保護的權限（列印、複製、修改、註解、填寫表單）；`pdf_unlock` 憑密碼移除它們；`pdf_metadata` 回報 Info、XMP、加密、腳本與附件；`pdf_strip_metadata` 移除它們。
-- **六個引擎，依 fidelity 挑選。** LibreOffice 負責版面保真的 Office ↔ PDF，Pandoc 負責保留結構的文字格式，[firecrawl-anydoc](https://pypi.org/project/firecrawl-anydoc/) 負責快速的文件 → Markdown 抽取，Tesseract 負責 OCR，Pillow 負責圖片，另有一個輕量文字引擎處理 JSON / XML / TSV。缺少的引擎會在啟動時停用對應路徑，而不是在請求時才失敗。
+- **六個引擎，依 fidelity 挑選。** LibreOffice 負責版面保真的 Office ↔ PDF，Pandoc 負責保留結構的文字格式，[firecrawl-anydoc](https://pypi.org/project/firecrawl-anydoc/) 負責快速的文件 → Markdown 抽取，Tesseract 負責 OCR（表格逐列讀、分欄文章逐欄讀），Pillow 負責圖片，另有一個輕量文字引擎處理 JSON / XML / TSV。缺少的引擎會在啟動時停用對應路徑，而不是在請求時才失敗。
 - **多跳規劃，並說明代價。** 沒有引擎能直接把 A 轉成 B 時，registry 會搜尋最多三跳的路徑並依 fidelity 排序。有損的跳預設允許，但會在結果中標記，讓模型轉告使用者；傳 `allow_quality_loss=false` 則拒絕任何會失去版面的路徑。
 - **沒有檔名也能偵測格式。** 副檔名 → MIME → 容器內部檢查（ZIP 目錄 / OLE2 stream）→ 檔頭魔數。十六種格式在完全沒有檔名與 MIME type 的情況下仍能正確辨識。
 - **文件無法往外伸手。** 轉檔絕不讀取文件指向的本機檔案或網址，LibreOffice 也絕不執行巨集。

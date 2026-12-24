@@ -10,6 +10,11 @@ already handles subprocesses, timeouts and temp directories, and an extra
 Python wrapper is just one more dependency.
 """
 
+import csv
+from collections import defaultdict
+from pathlib import Path
+from statistics import median
+
 from src.domain.convert.engines import base
 from src.domain.convert.engines.base import CliEngine, Workspace
 from src.domain.convert.engines.discovery import find_binary
@@ -32,6 +37,55 @@ MAX_OCR_PAGES = 30
 # accuracy and speed; below 120 the recognition rate for CJK text drops
 # noticeably.
 RASTER_DPI = 150
+
+# Tesseract page segmentation modes. "One column" reads straight across the
+# page, which keeps the rows of tables and forms together; "automatic" looks for
+# columns, which articles in columns need, but it drops or reorders the cells of
+# tables without lines.
+PSM_ONE_COLUMN = "4"
+PSM_AUTOMATIC = "3"
+
+# When a page counts as text in columns: at least this many lines are split by a
+# gap wider than COLUMN_GAP, and the pieces are at least COLUMN_WIDTH wide (both
+# in word heights). On the pages measured for #118, table cells were 2 to 4
+# heights wide and text columns 12 or more.
+MIN_SPLIT_LINES = 3
+COLUMN_GAP = 1.5
+COLUMN_WIDTH = 8
+
+
+def pages_with_columns(tsv: str) -> list[int]:
+    """The pages (from 1) whose text is in columns, from the TSV of a one-column run"""
+    pages = defaultdict(lambda: defaultdict(list))
+    for row in csv.DictReader(tsv.splitlines(), delimiter="\t", quoting=csv.QUOTE_NONE):
+        # Only the rows of words have text. Words without a letter or digit are
+        # usually table rules or specks.
+        if any(c.isalnum() for c in row["text"] or ""):
+            line = row["block_num"], row["par_num"], row["line_num"]
+            left = int(row["left"])
+            pages[int(row["page_num"])][line].append(
+                (left, left + int(row["width"]), int(row["height"]))
+            )
+    return [number for number, lines in pages.items() if _has_columns(list(lines.values()))]
+
+
+def _has_columns(lines: list[list[tuple[int, int, int]]]) -> bool:
+    """`lines` holds the (left, right, height) of each word, line by line"""
+    height = median(h for words in lines for _, _, h in words)
+    split_lines = 0
+    widths = []
+    for words in lines:
+        words = sorted(words)
+        pieces = [list(words[0][:2])]
+        for left, right, _ in words[1:]:
+            if left - pieces[-1][1] > COLUMN_GAP * height:
+                pieces.append([left, right])
+            else:
+                pieces[-1][1] = max(right, pieces[-1][1])
+        if len(pieces) > 1:
+            split_lines += 1
+            widths += [right - left for left, right in pieces]
+    return split_lines >= MIN_SPLIT_LINES and median(widths) >= COLUMN_WIDTH * height
 
 
 class OcrEngine(CliEngine):
@@ -75,10 +129,34 @@ class OcrEngine(CliEngine):
     async def _ocr_image(self, data: bytes, fmt: str, langs: str, timeout: int) -> str:
         with Workspace() as ws:
             ws.write(f"input.{fmt}", data)
-            # tesseract's output argument has no extension; it appends .txt itself
-            argv = [self.resolved_binary(), f"input.{fmt}", "output", "-l", langs]
-            await self._run_command(argv, cwd=ws.path, src=fmt, dst="md", timeout=timeout)
-            return ws.read("output.txt").decode("utf-8", errors="replace")
+            return await self._recognize(ws, f"input.{fmt}", langs, fmt, timeout)
+
+    async def _recognize(self, ws: Workspace, image: str, langs: str,
+                         src: str, timeout: int) -> str:
+        """The text of one image: read across the page; pages with columns again, by column"""
+        out = Path(image).stem + "-text"
+
+        async def run(psm: str) -> str:
+            # tesseract's output argument has no extension; it appends .txt and
+            # .tsv itself. The formats are set with -c because the `txt` and `tsv`
+            # config files are missing from a folder that holds only models.
+            await self._run_command(
+                [self.resolved_binary(), image, out, "-l", langs, "--psm", psm,
+                 "-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1"],
+                cwd=ws.path, src=src, dst="md", timeout=timeout,
+            )
+            return ws.read(f"{out}.txt").decode("utf-8", errors="replace")
+
+        text = await run(PSM_ONE_COLUMN)
+        columns = pages_with_columns(ws.read(f"{out}.tsv").decode("utf-8", errors="replace"))
+        if not columns:
+            return text
+        # A TIFF can hold several pages; tesseract puts a form feed between them.
+        pages = text.split("\f")
+        by_column = (await run(PSM_AUTOMATIC)).split("\f")
+        for number in columns:
+            pages[number - 1] = by_column[number - 1]
+        return "\f".join(pages)
 
     async def _ocr_pdf(self, data: bytes, langs: str, timeout: int) -> str:
         pdftoppm = find_binary("pdftoppm")
@@ -113,11 +191,7 @@ class OcrEngine(CliEngine):
             # multi-threaded, so sequential processing is faster overall.
             chunks = []
             for idx, page in enumerate(pages, start=1):
-                await self._run_command(
-                    [self.resolved_binary(), page.name, f"ocr-{idx}", "-l", langs],
-                    cwd=ws.path, src="pdf", dst="md", timeout=timeout,
-                )
-                text = ws.read(f"ocr-{idx}.txt").decode("utf-8", errors="replace")
+                text = await self._recognize(ws, page.name, langs, "pdf", timeout)
                 chunks.append(f"<!-- page {idx} -->\n\n{text.strip()}")
 
             truncated = ""

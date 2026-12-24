@@ -98,7 +98,7 @@ client ──(bearer token)──▶ /mcp ──▶ tools ──▶ service.py �
 1. **輸入。** 工具接收 `file_content`（base64）、`file_name` 與 `mime_type`，或改給 `file_id`：先前某個 Morphyard 工具回傳、仍留在伺服器上的結果（見[用 file_id 串接工具](configuration.zh-TW.md#用-file_id-串接工具)），或給 `url` 讓 Morphyard 自行下載，只限公開位址（見[網址輸入](configuration.zh-TW.md#網址輸入)）。管理上傳檔案的 host 通常會自動注入 base64；參數描述的措辭刻意引導模型只把上傳參照放進 `file_content`，不放在其他地方。
 2. **偵測。** `detect_format()` 依序嘗試副檔名、MIME、容器內部結構、檔頭魔數 —— 因為實務上檔名經常缺席。
 3. **規劃。** `plan_conversion()` 找出直接引擎或最多三跳的路徑，依 fidelity、跳數與中繼格式偏好排序。直接路徑永遠不會被拒絕。低於 `structural` fidelity 的多跳路徑會照轉並附上警告；`allow_quality_loss=false` 時則改為拒絕。
-4. **執行。** 引擎以子程序在暫存工作區中執行並設有逾時；掃描版 PDF 會自動從文字抽取 fallback 到 OCR。
+4. **執行。** 引擎以子程序在暫存工作區中執行並設有逾時；掃描版 PDF 會自動從文字抽取 fallback 到 OCR。OCR 會逐列讀取表格與表單，文字分欄的頁面則逐欄讀取。
 5. **輸出。** 結果檔案會在伺服器上保留一小時，回覆的文字與 MCP `resource_link` 都帶有它的下載連結與 `file_id`；預設（`auto`）下，10 MB 以內的檔案也會像 1.4 之前一樣以 MCP `EmbeddedResource` 內嵌送達。見[回傳方式](configuration.zh-TW.md#回傳方式)。
 
 | 術語 | 意義 |
